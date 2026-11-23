@@ -563,6 +563,10 @@ button.btn-delete:hover { background: #c82333; }
 .cek-settings input { width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; }
 
 
+.qc-aktif { font-size:12px; background:#eef6e8; border-radius:6px; padding:6px 8px; margin:2px 0 6px; color:#2d5016; }
+.qc-aktif-kosong { background:#fff3e0; color:#b45309; }
+.qc-rep-lbl { display:flex; gap:6px; align-items:center; font-size:13px; font-weight:700; color:#1565c0; margin-bottom:8px; }
+.qc-item.qc-rep { border-color:#1565c0; background:#f3f8ff; }
 /* ===== LOKASI KOTAK (zona/bay) ===== */
 .cek-lok { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
 .cek-lok select { padding: 6px 8px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; background: #fff; }
@@ -770,7 +774,7 @@ button.btn-delete:hover { background: #c82333; }
 
         <div class="bays-section">
           <h3>QC per Kotak</h3>
-          <div class="qc-hint">Isi hanya kotak yang diganti/datang baru. Kotak yang dikosongkan tetap memakai batch lamanya.</div>
+          <div class="qc-hint">Kotak yang masih aktif tampil di tiap kotak. Untuk mengganti: centang <b>Replacement</b>, isi no koloni baru, kondisi &amp; sisiran. Koloni lama otomatis tercatat selesai (Diganti), tidak perlu Akhiri di menu Batch. Kotak yang tidak diisi tetap memakai batch lamanya.</div>
           <div id="qcKotakList"><div class="qc-hint">Pilih GH dulu untuk menampilkan kotak.</div></div>
           <div id="qcSummary" class="qc-summary"></div>
         </div>
@@ -2505,6 +2509,8 @@ function qcCompressImage(file, maxDim = 1000, quality = 0.7) {
 function renderQcKotak(gh, values) {
   const list = document.getElementById('qcKotakList');
   const n = QC_KOTAK_PER_GH[gh] || 0;
+  const isNewQc = !values || Object.keys(values).length === 0;
+  const batchList = isNewQc ? buildBatches() : [];
   values = values || {};
   mediaInit('qc', values);
   if (n === 0) {
@@ -2553,11 +2559,25 @@ function renderQcKotak(gh, values) {
           <span class="cek-lok-src">lokasi saat datang (kalau dipindah, ubah di menu Cek)</span>
         </div>`;
 
+    let aktifHtml = '';
+    if (isNewQc) {
+      const ab = batchList.find(x => x.gh === gh && x.kotak === i && x.isLatest);
+      if (ab && !ab.end) {
+        const l = lokasiKotak(gh, i, ab);
+        const lt = lokasiText(l);
+        aktifHtml = `<div class="qc-aktif">Aktif: <b>${qcEsc(ab.koloni || 'tanpa nomor')}</b> · Batch ${qcEsc(ab.batch)}${ab.umur !== null ? ' · hari ke-' + ab.umur : ''}${lt ? ' · 📍 ' + lt : ''}</div>
+          <label class="qc-rep-lbl"><input type="checkbox" id="kotak${i}_rep" data-lama="${qcEsc(ab.koloni)}" data-zona="${qcEsc(l.zona)}" data-bay="${qcEsc(l.bay)}" onchange="qcToggleRep(${i})"> 🔁 Replacement (ganti koloni ini dengan koloni baru)</label>`;
+      } else {
+        aktifHtml = `<div class="qc-aktif qc-aktif-kosong">${ab ? 'Koloni sebelumnya sudah berakhir' : 'Belum ada koloni'} — isi koloni baru di bawah.</div>`;
+      }
+    }
+
     html += `
       <div class="qc-item ${kond ? 'k-' + kond.toLowerCase() : ''}" id="qcItem${i}">
         <div class="qc-title">Kotak ${i}</div>
+        ${aktifHtml}
         <div class="qc-row">
-          <input type="text" class="qc-no" id="kotak${i}_no" placeholder="No koloni (mis. A1)"
+          <input type="text" class="qc-no" id="kotak${i}_no" placeholder="${aktifHtml.includes('_rep') ? 'No koloni BARU (pengganti)' : 'No koloni (mis. A1)'}" oninput="qcAutoRep(${i})"
                  value="${qcEsc(values[`kotak${i}_no`])}">
         </div>
         ${lokQcHtml}
@@ -2613,6 +2633,55 @@ function updateQcSummary() {
 }
 
 document.getElementById('ghQc').addEventListener('change', e => renderQcKotak(e.target.value));
+
+// ============================================
+// REPLACEMENT di form QC: kotak aktif tampil, centang Replacement, isi koloni baru.
+// Koloni lama otomatis selesai (Diganti) saat batch baru masuk di kotak yang sama.
+// ============================================
+function qcSuggestBatch(tgl) {
+  const m = String(tgl).match(/^(\d{4})-(\d{2})/);
+  if (!m) return '';
+  const pref = m[1].slice(2) + m[2] + '-';
+  let max = 0;
+  (localHistory.qc || []).forEach(r => {
+    const b = batchOfRow(r);
+    if (b.startsWith(pref)) max = Math.max(max, parseInt(b.slice(pref.length)) || 0);
+  });
+  return pref + String(max + 1).padStart(2, '0');
+}
+function qcSetSel(id, val) {
+  const el = document.getElementById(id);
+  if (!el || !val) return;
+  if (![...el.options].some(o => o.value === String(val))) {
+    const o = document.createElement('option');
+    o.value = String(val); o.textContent = (id.endsWith('_zona') ? 'Zona ' : 'Bay ') + val;
+    el.appendChild(o);
+  }
+  el.value = String(val);
+}
+function qcToggleRep(i) {
+  const cb = document.getElementById(`kotak${i}_rep`);
+  const item = document.getElementById(`qcItem${i}`);
+  if (!cb) return;
+  const noEl = document.getElementById(`kotak${i}_no`);
+  const cat = document.getElementById(`kotak${i}_catatan`);
+  const auto = 'Replacement ' + (cb.dataset.lama || '');
+  if (cb.checked) {
+    if (item) item.classList.add('qc-rep');
+    qcSetSel(`kotak${i}_zona`, cb.dataset.zona);
+    qcSetSel(`kotak${i}_bay`, cb.dataset.bay);
+    if (cat && !cat.value.trim()) cat.value = auto.trim();
+    const bt = document.getElementById('batchQc');
+    if (bt && !bt.value.trim()) bt.value = qcSuggestBatch(document.getElementById('tanggalQc').value || getLocalDate());
+  } else {
+    if (item) item.classList.remove('qc-rep');
+    if (cat && cat.value.trim() === auto.trim()) cat.value = '';
+  }
+}
+function qcAutoRep(i) {
+  const cb = document.getElementById(`kotak${i}_rep`);
+  if (cb && !cb.checked && document.getElementById(`kotak${i}_no`).value.trim()) { cb.checked = true; qcToggleRep(i); }
+}
 document.getElementById('qcKotakList').addEventListener('input', updateQcSummary);
 
 function qcSummaryText(item) {

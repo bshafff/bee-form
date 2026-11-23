@@ -1,5 +1,5 @@
 {
-  "version": "2.1.1",
-  "released": "2026-11-18",
-  "notes": "Polinasi: penjelasan cara hitung, peringatan data kurang/jumlah bay beda, bay tanpa data disembunyikan."
+  "version": "2.2.1",
+  "released": "2026-11-23",
+  "notes": "QC Koloni: kotak aktif tampil di form QC, centang Replacement lalu isi koloni baru (zona/bay ikut lama). Tidak perlu Akhiri di menu Batch."
 }
