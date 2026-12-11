@@ -28,7 +28,7 @@ window.addEventListener('beforeinstallprompt', e => {
   btn.textContent = '⬇️ Install Aplikasi';
   btn.id = 'installBtn';
   btn.style.cssText = `
-    position:fixed; bottom:20px; left:50%;
+    position:fixed; bottom:calc(var(--nav-h) + 24px); left:50%;
     transform:translateX(-50%);
     background:#2d5016; color:white;
     padding:12px 24px; border:none;

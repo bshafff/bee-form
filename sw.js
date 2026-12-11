@@ -3,7 +3,7 @@
 // VERSION 9 - skip version.json + cache Chart.js
 // ============================================
 
-const CACHE_NAME = 'bee-form-v55';
+const CACHE_NAME = 'bee-form-v56';
 
 const urlsToCache = [
   './',
@@ -25,6 +25,7 @@ const urlsToCache = [
   './mod-laporan-tren.js',
   './mod-draft.js',
   './mod-pwa.js',
+  './ui.js',
   './main.js',
   './icon-192.png',
   './icon-512.png',

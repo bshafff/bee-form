@@ -1,5 +1,5 @@
 {
-  "version": "2.4.0",
-  "released": "2026-12-10",
-  "notes": "Perapian internal: kode dipecah jadi style.css, core.js, dan modul per fitur (tanpa perubahan tampilan atau perilaku)."
+  "version": "2.5.0",
+  "released": "2026-12-11",
+  "notes": "Tampilan baru disamakan dengan Processing AWB: header satu baris, menu Pengaturan, navigasi bawah (Kunjungan, QC, Cek, Riwayat, Lainnya)."
 }
