@@ -3,12 +3,29 @@
 // VERSION 9 - skip version.json + cache Chart.js
 // ============================================
 
-const CACHE_NAME = 'bee-form-v54';
+const CACHE_NAME = 'bee-form-v55';
 
 const urlsToCache = [
   './',
   './index.html',
   './manifest.json',
+  './style.css',
+  './core.js',
+  './mod-kunjungan.js',
+  './mod-media.js',
+  './mod-qc.js',
+  './mod-riwayat.js',
+  './mod-batch.js',
+  './mod-sync.js',
+  './mod-trend.js',
+  './mod-polinasi.js',
+  './mod-analisis.js',
+  './mod-cek.js',
+  './mod-laporan-cek.js',
+  './mod-laporan-tren.js',
+  './mod-draft.js',
+  './mod-pwa.js',
+  './main.js',
   './icon-192.png',
   './icon-512.png',
   'https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js'

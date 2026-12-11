@@ -1,5 +1,5 @@
 {
-  "version": "2.3.0",
-  "released": "2026-12-07",
-  "notes": "Tab Polinasi: impor file Excel pembungaan (flowering per bay GH 1 & GH 2) dan rekap panen/reject polinasi (dijumlah per minggu), dengan pratinjau sebelum masuk Sheet. Perbaikan baca periode \"30-5 Des\"."
+  "version": "2.4.0",
+  "released": "2026-12-10",
+  "notes": "Perapian internal: kode dipecah jadi style.css, core.js, dan modul per fitur (tanpa perubahan tampilan atau perilaku)."
 }
