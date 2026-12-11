@@ -423,3 +423,27 @@ input[type="date"], input[type="time"], input[type="month"] { min-width: 0; max-
 @media (min-width: 900px) {
   .toast-container { bottom: calc(var(--nav-h) + 34px); }
 }
+
+/* ---------- Banner melayang (update tersedia, pasang aplikasi) ---------- */
+.banner-stack {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 100;
+  top: calc(64px + env(safe-area-inset-top));
+  width: calc(100% - 24px); max-width: 440px;
+  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+}
+.banner {
+  pointer-events: auto; display: flex; align-items: center; gap: 10px;
+  background: var(--surface); border-radius: 16px; padding: 10px 6px 10px 12px;
+  box-shadow: inset 5px 0 0 var(--gold), var(--shadow-2); animation: bannerIn .25s ease;
+}
+#banner-install { box-shadow: inset 5px 0 0 var(--leaf), var(--shadow-2); }
+@keyframes bannerIn { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
+.banner-icon { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--gold-soft); font-size: 1.05rem; }
+#banner-install .banner-icon { background: var(--leaf-soft); }
+.banner-body { flex: 1; min-width: 0; }
+.banner-title { font-weight: 800; font-size: .9rem; color: var(--ink); line-height: 1.25; }
+.banner-msg { margin-top: 2px; font-size: .78rem; color: var(--ink-2); line-height: 1.35; }
+.banner-action { flex: none; min-height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--leaf); color: #fff; font: 700 .85rem var(--font); cursor: pointer; }
+.banner-action:active { background: var(--leaf-deep); transform: scale(.97); }
+.banner-close { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 1rem; cursor: pointer; }
+.banner-close:active { background: var(--leaf-wash); }

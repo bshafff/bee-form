@@ -3,7 +3,7 @@
 // VERSION 9 - skip version.json + cache Chart.js
 // ============================================
 
-const CACHE_NAME = 'bee-form-v56';
+const CACHE_NAME = 'bee-form-v57';
 
 const urlsToCache = [
   './',

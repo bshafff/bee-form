@@ -64,8 +64,26 @@
     dot.setAttribute('aria-label', label);
     dot.title = label;
   }
+  // Banner "Update tersedia": muncul otomatis saat core.js menandai ada versi baru.
+  // Kalau ditutup, tidak muncul lagi untuk versi itu sampai aplikasi dibuka ulang (titik merah di menu tetap ada).
+  const CLOSED_KEY = 'bee_update_banner_closed';
   function refreshUpdate() {
-    $('menuBtn').classList.toggle('has-update', $('updateBtn').classList.contains('available'));
+    const available = $('updateBtn').classList.contains('available');
+    $('menuBtn').classList.toggle('has-update', available);
+    if (!available) { hideBanner('update'); return; }
+    const ver = (typeof currentRemoteVersion !== 'undefined' && currentRemoteVersion && currentRemoteVersion.version) || '';
+    let closed = '';
+    try { closed = sessionStorage.getItem(CLOSED_KEY) || ''; } catch (e) { }
+    if (closed === ver || document.getElementById('banner-update')) return;
+    showBanner({
+      id: 'update',
+      icon: '🆕',
+      title: 'Update tersedia',
+      message: (ver ? 'Versi ' + ver + ' siap dipakai. ' : '') + 'Ketuk Perbarui untuk memasangnya.',
+      action: 'Perbarui',
+      onAction: () => { hideBanner('update'); manualUpdate(); },
+      onClose: () => { try { sessionStorage.setItem(CLOSED_KEY, ver); } catch (e) { } }
+    });
   }
   const opts = { attributes: true, childList: true, subtree: true, characterData: true };
   ['connectionStatus', 'autoSyncStatus', 'authStatus'].forEach(id => new MutationObserver(refreshStatus).observe($(id), opts));

@@ -1,5 +1,5 @@
 {
-  "version": "2.5.0",
+  "version": "2.5.1",
   "released": "2026-12-11",
-  "notes": "Tampilan baru disamakan dengan Processing AWB: header satu baris, menu Pengaturan, navigasi bawah (Kunjungan, QC, Cek, Riwayat, Lainnya)."
+  "notes": "Notifikasi melayang saat ada update (ada tombol Perbarui dan tutup); banner pasang aplikasi tidak lagi menutupi menu Pengaturan."
 }

@@ -129,6 +129,68 @@ function showToast(title, message, type = 'success', duration = 3500) {
   return toast;
 }
 
+// Banner melayang di atas halaman (update tersedia, pasang aplikasi) — selalu ada tombol tutup (✕).
+// opts: { id, icon, title, message, action, onAction, onClose }
+function showBanner(opts) {
+  let stack = document.getElementById('bannerStack');
+  if (!stack) {
+    stack = document.createElement('div');
+    stack.id = 'bannerStack';
+    stack.className = 'banner-stack';
+    document.body.appendChild(stack);
+  }
+  hideBanner(opts.id);
+
+  const el = document.createElement('div');
+  el.className = 'banner';
+  el.id = 'banner-' + opts.id;
+  el.setAttribute('role', 'status');
+
+  const ico = document.createElement('div');
+  ico.className = 'banner-icon';
+  ico.textContent = opts.icon || '🔔';
+
+  const body = document.createElement('div');
+  body.className = 'banner-body';
+  const t = document.createElement('div');
+  t.className = 'banner-title';
+  t.textContent = opts.title || '';
+  body.appendChild(t);
+  if (opts.message) {
+    const m = document.createElement('div');
+    m.className = 'banner-msg';
+    m.textContent = opts.message;
+    body.appendChild(m);
+  }
+
+  el.appendChild(ico);
+  el.appendChild(body);
+
+  if (opts.action) {
+    const a = document.createElement('button');
+    a.type = 'button';
+    a.className = 'banner-action';
+    a.textContent = opts.action;
+    a.addEventListener('click', () => { if (opts.onAction) opts.onAction(); });
+    el.appendChild(a);
+  }
+
+  const x = document.createElement('button');
+  x.type = 'button';
+  x.className = 'banner-close';
+  x.setAttribute('aria-label', 'Tutup');
+  x.textContent = '✕';
+  x.addEventListener('click', () => { hideBanner(opts.id); if (opts.onClose) opts.onClose(); });
+  el.appendChild(x);
+
+  stack.appendChild(el);
+}
+
+function hideBanner(id) {
+  const el = document.getElementById('banner-' + id);
+  if (el) el.remove();
+}
+
 function showLoadingOverlay(text = 'Memproses...') {
   document.getElementById('loadingText').textContent = text;
   document.getElementById('loadingOverlay').classList.add('show');
