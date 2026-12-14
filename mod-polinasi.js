@@ -461,3 +461,30 @@ async function floImportRun() {
   showToast('Impor Selesai 📥', res.weeks.length + ' minggu: ' + ok + ' masuk Sheet' + (queued ? ', ' + queued + ' antre (kirim otomatis saat online)' : '') + '.', queued ? 'info' : 'success', 5000);
   renderPolinasiTab();
 }
+
+// ---------- tarik panen & reject polinasi dari app Processing ----------
+const FLO_PROC_URL = 'https://script.google.com/macros/s/AKfycby01ccuLNQv3dDbf916aLCofrDJuFzPsSHBH7ltQ_N_-iU1Dgpblrqq8JstNfyhHPsZMA/exec';
+const FLO_PROC_KEY = 'AWB_PROCESSING_2026';
+
+async function floProcPull() {
+  const $ = x => document.getElementById(x);
+  showLoadingOverlay('Menarik data Processing...');
+  try {
+    const res = await fetch(FLO_PROC_URL + '?action=pullPoli&key=' + encodeURIComponent(FLO_PROC_KEY));
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'Gagal menarik data.');
+    const rows = (j.data || []).map(r => ({ date: floDateIso(r.tgl) || String(r.tgl), gh: r.gh, panen: r.panen, reject: r.reject }))
+      .filter(h => /^\d{4}-\d{2}-\d{2}$/.test(h.date))
+      .sort((a, b) => a.date.localeCompare(b.date) || a.gh.localeCompare(b.gh));
+    if (!rows.length) { showToast('Tidak Ada Data', 'Processing belum punya data panen GH 1 / GH 2.', 'error', 4000); return; }
+    // isi kotak "tempel rekap panen" lalu pakai pratinjau yang sudah ada
+    ['floRawBloom', 'floRawHarvest', 'floRawBloomTxt'].forEach(id => { $(id).value = ''; });
+    $('floRawHarvestTxt').value = rows.map(h => [h.date, h.gh, Math.round(h.panen * 100) / 100, Math.round(h.reject * 100) / 100].join('\t')).join('\n');
+    hideLoadingOverlay();
+    await floRawPreview();
+  } catch (err) {
+    showToast('Gagal Menarik', friendlyErr(err), 'error', 5000);
+  } finally {
+    hideLoadingOverlay();
+  }
+}
