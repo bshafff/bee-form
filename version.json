@@ -1,5 +1,5 @@
 {
-  "version": "2.5.1",
-  "released": "2026-12-11",
+  "version": "2.5.2",
+  "released": "2026-12-14",
   "notes": "Notifikasi melayang saat ada update (ada tombol Perbarui dan tutup); banner pasang aplikasi tidak lagi menutupi menu Pengaturan."
 }
