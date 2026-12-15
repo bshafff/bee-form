@@ -211,6 +211,9 @@ async function draftApply(ns, snap, media) {
     Object.keys(bays).forEach(b => { bays[b] = parseInt(snap.bays[b]) || 0; updateBayDisplay(b); });
   }
   if (ns === 'qc') updateQcSummary();
+  if (ns === 'cek') document.querySelectorAll('.cek-extra').forEach(d => {
+    if ([...d.querySelectorAll('input, select')].some(x => x.type === 'checkbox' ? x.checked : (x.type === 'text' && x.value))) d.open = true;
+  });
 
   if (c.media && media) {
     for (const [i, o] of Object.entries(media)) {

@@ -157,6 +157,18 @@ function cekState(flat, batches, gh, k, set, todayStr) {
 }
 
 // ---- Render tab utama ----
+let cekGhTab = 'GH 1';
+
+function cekSetGhTab(gh) {
+  cekGhTab = gh;
+  renderCekTab();
+  // Form ikut tab yang dipilih, selama belum ada isian
+  if (!cekEditId && !draftHasContent('cek')) {
+    document.getElementById('ghCek').value = gh;
+    renderCekKotak(gh);
+  }
+}
+
 function renderCekTab() {
   const box = document.getElementById('cekStatus');
   if (!box) return;
@@ -170,19 +182,17 @@ function renderCekTab() {
   let html = '';
 
   Object.keys(QC_KOTAK_PER_GH).forEach(gh => {
-    html += `<div class="bt-gh-title">${gh}</div><div class="bt-grid">`;
+    html += `<div class="cek-list" data-gh="${gh}"${gh === cekGhTab ? '' : ' hidden'}>`;
     for (let k = 1; k <= QC_KOTAK_PER_GH[gh]; k++) {
       const s = cekState(flat, batches, gh, k, set, todayStr);
 
       if (kotakOpsional(gh, k) && !s.aktif) {
-        html += `<div class="bt-card bt-empty" style="opacity:.8;"><div class="bt-top"><b>Kotak ${k}</b><span class="bt-days" style="color:#888;">OPSIONAL</span></div>
-          <div>Belum dipakai</div></div>`;
+        html += `<div class="cek-line"><div class="cek-line-main"><b>Kotak ${k}</b><span class="cek-sub">Opsional, belum dipakai</span></div></div>`;
         continue;
       }
 
       if (s.kosong) {
-        html += `<div class="bt-card bt-empty"><div class="bt-top"><b>Kotak ${k}</b><span class="bt-days" style="color:#c62828;">KOSONG</span></div>
-          <div>Batch ${qcEsc(s.b.batch)} sudah berakhir</div><div class="bt-note" style="color:#c62828;">Isi koloni baru di tab QC</div></div>`;
+        html += `<div class="cek-line bad"><div class="cek-line-main"><b>Kotak ${k}</b><span class="cek-late">Kosong, isi koloni baru di QC</span></div></div>`;
         continue;
       }
 
@@ -224,23 +234,26 @@ function renderCekTab() {
         : (s.gulaDue ? `<span class="cek-late">${s.gulaTelat === 0 ? 'Gula hari ini' : 'Gula telat ' + s.gulaTelat + ' hr'}</span>`
           : `Gula ${set.gulaHari - s.gulaHari} hr lagi`);
 
-      html += `<div class="bt-card ${cls}">
-        <div class="bt-top"><b>Kotak ${k}</b><span class="bt-days">${s.lastPop ? popTxt : '-'}</span></div>
-        <div>${gulaRingkas}</div>
-        ${chips ? '<div>' + chips + '</div>' : ''}
-        <details class="cek-more"><summary>Detail</summary>
-          ${s.aktif && s.aktif.koloni ? '<div>' + qcEsc(s.aktif.koloni) + '</div>' : ''}
-          <div>${batchLine}</div>
-          <div>Gula: ${gulaTxt}</div>
-          <div>Cek: ${cekTxt}</div>
-          <div>Lokasi: ${lok ? '<span class="bt-lok">' + lok + '</span>' : 'belum diisi'}</div>
+      const tone = cls === 'bt-red' ? 'bad' : (cls === 'bt-orange' ? 'warn' : (cls ? 'good' : ''));
+      html += `<div class="cek-line ${tone}">
+        <details class="cek-line-main">
+          <summary><b>Kotak ${k}</b><span class="cek-pop">${s.lastPop ? popTxt : '-'}</span><span class="cek-sugar">${gulaRingkas}</span>${chips}</summary>
+          <div class="cek-info">
+            ${s.aktif && s.aktif.koloni ? '<div>' + qcEsc(s.aktif.koloni) + '</div>' : ''}
+            <div>${batchLine}</div>
+            <div>Gula: ${gulaTxt}</div>
+            <div>Cek: ${cekTxt}</div>
+            <div>Lokasi: ${lok ? '<span class="bt-lok">' + lok + '</span>' : 'belum diisi'}</div>
+          </div>
         </details>
-        <button type="button" class="bt-btn" data-gh="${gh}" data-k="${k}">Catat cek</button>
+        <button type="button" class="bt-btn" data-gh="${gh}" data-k="${k}">Catat</button>
       </div>`;
     }
     html += '</div>';
   });
-  box.innerHTML = html;
+  const tabs = Object.keys(QC_KOTAK_PER_GH).map(gh =>
+    `<button type="button" class="cek-tab${gh === cekGhTab ? ' active' : ''}" onclick="cekSetGhTab('${gh}')">${gh}</button>`).join('');
+  box.innerHTML = `<div class="cek-tabs">${tabs}</div>` + html;
 
   const sum = document.getElementById('cekSummary');
   if (perhatian.length) {
@@ -449,19 +462,35 @@ function renderCekKotak(gh, values) {
       </div>`;
     html += `<div class="cek-item" data-k="${i}">
       <div class="cek-title">Kotak ${i} <span class="cek-sub">${sub}</span></div>
-      ${lokHtml}
       <div class="cek-row">
         <input type="number" class="cek-pop-input" id="cek-pop-${i}" min="0" max="100" step="5" inputmode="numeric" placeholder="–" value="${pop === null ? '' : pop}">
         <span class="cek-pct">%</span>
         ${CEK_POP_QUICK.map(q => `<button type="button" class="cek-quick" data-k="${i}" data-v="${q}">${q}</button>`).join('')}
       </div>
       <div class="cek-row"><label class="cek-gula"><input type="checkbox" id="cek-gula-${i}" ${gula ? 'checked' : ''}> 🍯 Dikasih gula</label></div>
+      <details class="cek-extra"${tanda.some(Boolean) || lokOwn || v['kotak' + i + '_catatan'] || v['kotak' + i + '_foto'] || v['kotak' + i + '_video'] ? ' open' : ''}>
+      <summary>Tanda, foto, lokasi, catatan</summary>
+      ${lokHtml}
       <div class="qc-flags cek-flags" id="cek-flags-${i}">${CEK_FLAGS.map(f => `<label><input type="checkbox" value="${qcEsc(f)}" ${tanda.includes(f) ? 'checked' : ''}> ${qcEsc(f)}</label>`).join('')}</div>
       ${mediaBlockHtml('cek', i, true)}
       <input type="text" class="cek-cat" id="cek-cat-${i}" style="margin-top:8px;" placeholder="Catatan kotak ${i} (opsional)" value="${qcEsc(v['kotak' + i + '_catatan'] || '')}">
+      </details>
     </div>`;
   }
-  box.innerHTML = html;
+  box.innerHTML = '<button type="button" class="cek-allsugar" onclick="cekGulaSemua()">🍯 Centang gula semua kotak</button>' + html;
+}
+
+function cekGulaSemua() {
+  const gh = document.getElementById('ghCek').value;
+  const batches = buildBatches();
+  document.querySelectorAll('#cekKotakList .cek-item').forEach(el => {
+    const k = parseInt(el.dataset.k, 10);
+    const aktif = batches.some(x => x.gh === gh && x.kotak === k && x.isLatest && !x.end);
+    if (kotakOpsional(gh, k) && !aktif) return;
+    const c = document.getElementById('cek-gula-' + k);
+    c.checked = true;
+    c.dispatchEvent(new Event('change', { bubbles: true }));
+  });
 }
 
 function collectCek(gh) {
@@ -589,6 +618,11 @@ document.getElementById('cekKotakList').addEventListener('click', e => {
   const q = e.target.closest('.cek-quick');
   if (!q) return;
   document.getElementById('cek-pop-' + q.dataset.k).value = q.dataset.v;
+});
+
+document.getElementById('cekFormBox').addEventListener('toggle', e => {
+  const sel = document.getElementById('ghCek');
+  if (e.target.open && !sel.value) { sel.value = cekGhTab; renderCekKotak(cekGhTab); }
 });
 
 document.getElementById('cekStatus').addEventListener('click', e => {

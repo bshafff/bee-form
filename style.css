@@ -450,3 +450,25 @@ input[type="date"], input[type="time"], input[type="month"] { min-width: 0; max-
 
 .cek-more summary { cursor: pointer; color: var(--muted); font-size: .78rem; padding: 6px 0; }
 .bt-summary summary { cursor: pointer; }
+
+.cek-tabs { display: flex; gap: 8px; margin-bottom: 10px; }
+.cek-tab { flex: 1; min-height: 44px; border-radius: 99px; border: 1.5px solid var(--line-2); background: var(--surface); color: var(--ink-2); font: 700 .9rem inherit; font-family: inherit; cursor: pointer; }
+.cek-tab.active { background: #2d5016; border-color: #2d5016; color: #fff; }
+.cek-list { background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow-1); margin-bottom: 14px; overflow: hidden; }
+.cek-list[hidden] { display: none; }
+.cek-line { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-left: 4px solid #aeb8a4; border-bottom: 1px solid var(--line-2); }
+.cek-line:last-child { border-bottom: 0; }
+.cek-line.good { border-left-color: var(--ok); }
+.cek-line.warn { border-left-color: #ea6c0a; background: #fff4e8; }
+.cek-line.bad { border-left-color: var(--berry); background: var(--berry-soft); }
+.cek-line-main { flex: 1; min-width: 0; font-size: .85rem; }
+div.cek-line-main { display: flex; flex-wrap: wrap; gap: 8px; min-height: 40px; align-items: center; }
+.cek-line-main summary { list-style: none; display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; min-height: 40px; cursor: pointer; }
+.cek-line-main summary::-webkit-details-marker { display: none; }
+.cek-line-main summary b { min-width: 58px; }
+.cek-pop { min-width: 68px; font-weight: 800; font-size: 1rem; }
+.cek-sugar { font-size: .8rem; }
+.cek-info { color: var(--muted); line-height: 1.7; padding-top: 4px; }
+.cek-line .bt-btn { width: auto; margin: 0; flex: none; min-height: 40px; }
+.cek-extra summary { cursor: pointer; color: var(--muted); font-size: .8rem; padding: 10px 0 4px; }
+.cek-allsugar { width: 100%; min-height: 44px; margin-bottom: 10px; border: 1.5px solid var(--line-2); border-radius: 99px; background: var(--surface); font-family: inherit; font-weight: 600; cursor: pointer; }

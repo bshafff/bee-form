@@ -3,7 +3,7 @@
 // VERSION 10 - cache dulu, supaya cepat dibuka saat offline
 // ============================================
 
-const CACHE_NAME = 'bee-form-v59';
+const CACHE_NAME = 'bee-form-v60';
 
 const urlsToCache = [
   './',
