@@ -242,28 +242,29 @@ async function checkVersion(silent) {
   }
 }
 
+// Unduh versi baru dulu; file lama baru diganti kalau unduhan lengkap,
+// jadi aplikasi tetap bisa dibuka walau sinyal putus di tengah update.
 async function performHardReset(newVersion) {
-  if (newVersion) {
-    localStorage.setItem(APP_VERSION_KEY, newVersion);
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.update();
+      const sw = reg.installing || reg.waiting || reg.active;
+      const ok = await new Promise(resolve => {
+        const ch = new MessageChannel();
+        const timer = setTimeout(() => resolve(false), 45000);
+        ch.port1.onmessage = e => { clearTimeout(timer); resolve(e.data === true); };
+        sw.postMessage({ type: 'REFRESH' }, [ch.port2]);
+      });
+      if (!ok) throw new Error('unduhan tidak lengkap');
+    }
+    if (newVersion) localStorage.setItem(APP_VERSION_KEY, newVersion);
+    window.location.replace(window.location.pathname);
+  } catch (e) {
+    showToast('Update belum berhasil', 'Coba lagi saat sinyal stabil. Versi lama tetap bisa dipakai.', 'error', 5000);
+    const btn = document.getElementById('updateBtn');
+    if (btn) { btn.disabled = false; btn.textContent = '🔄 Update'; }
   }
-
-  if ('serviceWorker' in navigator) {
-    try {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map(r => r.unregister()));
-    } catch (e) { }
-  }
-
-  if ('caches' in window) {
-    try {
-      const keys = await caches.keys();
-      await Promise.all(keys.map(k => caches.delete(k)));
-    } catch (e) { }
-  }
-
-  setTimeout(() => {
-    window.location.replace(window.location.pathname + '?v=' + Date.now());
-  }, 800);
 }
 
 async function manualUpdate() {
@@ -677,7 +678,7 @@ async function autoSync() {
         if (activeTab && activeTab.id === 'tab-polinasi') renderPolinasiTab();
         if (activeTab && activeTab.id === 'tab-riwayat') renderHistory();
         if (activeTab && activeTab.id === 'tab-batch') renderBatchTab();
-        if (activeTab && activeTab.id === 'tab-cek') renderCekTab();
+        if (activeTab && activeTab.id.startsWith('tab-cek')) renderCekTab();
       }
     } catch (e) { }
 
@@ -712,5 +713,5 @@ document.querySelector('.tabs').addEventListener('click', e => {
   if (tabName === 'tab-trend') renderTrendDashboard();
   if (tabName === 'tab-polinasi') renderPolinasiTab();
   if (tabName === 'tab-batch') renderBatchTab();
-  if (tabName === 'tab-cek') renderCekTab();
+  if (tabName.startsWith('tab-cek')) renderCekTab();
 });

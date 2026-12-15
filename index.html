@@ -76,6 +76,7 @@
     <div class="sheet-grab"></div>
     <h2 class="sheet-title">Menu lainnya</h2>
     <div class="menu-list">
+      <button class="menu-card" data-go="tab-cekdata"><span class="menu-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v4H9zM15 5h3v16H6V5h3M9 12h6M9 16h4"/></svg></span><span class="menu-text"><h3>Data Cek Koloni</h3><p>Riwayat, grafik, laporan PDF, pengaturan</p></span><span class="menu-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button>
       <button class="menu-card" data-go="tab-batch"><span class="menu-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></span><span class="menu-text"><h3>Batch Koloni</h3><p>Umur batch, koloni yang perlu diganti</p></span><span class="menu-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button>
       <button class="menu-card" data-go="tab-trend"><span class="menu-icon i-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="menu-text"><h3>Trend</h3><p>Grafik kunjungan, cuaca, dan laporan</p></span><span class="menu-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button>
       <button class="menu-card" data-go="tab-polinasi"><span class="menu-icon i-gold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c-4.5-2-7-5.5-7-9.5C5 8 8 6 12 8c4-2 7 0 7 3.5 0 4-2.5 7.5-7 9.5z"/><path d="M12 8c0-2 .8-3.5 2.5-4.5"/></svg></span><span class="menu-text"><h3>Polinasi</h3><p>Flowering per bay, panen, dan analisis</p></span><span class="menu-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button>
@@ -308,7 +309,7 @@
 
       <div id="cekStatus"></div>
 
-      <details class="bt-box" id="cekFormBox" open>
+      <details class="bt-box" id="cekFormBox">
         <summary>➕ Catat cek koloni &amp; gula</summary>
 
         <div id="editIndicatorCek" class="edit-indicator" style="margin-top:12px;">
@@ -356,6 +357,59 @@
         </form>
       </details>
 
+    </div>
+
+    <div id="tab-cekdata" class="tab-content">
+
+      <details class="bt-box" open>
+        <summary>🗒️ Riwayat Cek</summary>
+        <div style="overflow-x:auto;">
+        <table class="history-table">
+          <thead><tr><th>Tanggal</th><th>GH</th><th>Isi</th><th style="text-align:center;">Aksi</th></tr></thead>
+          <tbody id="cekHistoryBody"></tbody>
+        </table>
+      </div>
+      </details>
+
+      <details class="bt-box">
+        <summary>📉 Tren Populasi per Kotak</summary>
+        <div class="filter-bar" style="margin-bottom:8px;">
+        <div class="filter-group">
+          <label>Greenhouse</label>
+          <select id="cekGhFilter" onchange="renderCekCharts()">
+            <option value="GH 1">GH 1</option>
+            <option value="GH 2">GH 2</option>
+          </select>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-container"><canvas id="cekChart"></canvas></div>
+        <div id="cekChartNote" class="qc-hint" style="text-align:center;"></div>
+      </div>
+      </details>
+
+      <details class="bt-box">
+        <summary>📅 Rekap Mingguan per GH</summary>
+        <div class="qc-hint" style="padding-top:0;">Kalau populasi dan kunjungan turun bersamaan, itu petunjuk awal polinasi kurang. Cocokkan dengan hasil panen / buah petot.</div>
+      <div style="overflow-x:auto;margin-bottom:16px;">
+        <table class="history-table">
+          <thead><tr><th>Minggu</th><th>GH</th><th>Populasi rata²</th><th>Hari gula</th><th>Kunjungan/sesi</th></tr></thead>
+          <tbody id="cekWeekBody"></tbody>
+        </table>
+      </div>
+      </details>
+
+      <details class="bt-box">
+        <summary>🔎 Petunjuk Koloni yang Sudah Berakhir</summary>
+        <div class="qc-hint" style="padding-top:0;">Dihitung dari data cek, gula, dan kunjungan sebelum koloni berakhir. Ini petunjuk, bukan kepastian penyebab.</div>
+      <div style="overflow-x:auto;margin-bottom:16px;">
+        <table class="history-table">
+          <thead><tr><th>Koloni</th><th>Umur</th><th>Berakhir</th><th>Petunjuk</th></tr></thead>
+          <tbody id="cekDiagBody"></tbody>
+        </table>
+      </div>
+      </details>
+
       <details class="bt-box" id="cekReportBox">
         <summary>📄 Laporan PDF untuk manajemen</summary>
         <div class="row-inputs" style="margin-top:12px;">
@@ -387,48 +441,7 @@
         </div>
       </details>
 
-      <h3 style="color:#2d5016;margin:18px 0 6px;">📉 Tren Populasi per Kotak</h3>
-      <div class="filter-bar" style="margin-bottom:8px;">
-        <div class="filter-group">
-          <label>Greenhouse</label>
-          <select id="cekGhFilter" onchange="renderCekCharts()">
-            <option value="GH 1">GH 1</option>
-            <option value="GH 2">GH 2</option>
-          </select>
-        </div>
       </div>
-      <div class="chart-card">
-        <div class="chart-container"><canvas id="cekChart"></canvas></div>
-        <div id="cekChartNote" class="qc-hint" style="text-align:center;"></div>
-      </div>
-
-      <h3 style="color:#2d5016;margin:18px 0 6px;">📅 Rekap Mingguan per GH</h3>
-      <div class="qc-hint" style="padding-top:0;">Kalau populasi dan kunjungan turun bersamaan, itu petunjuk awal polinasi kurang. Cocokkan dengan hasil panen / buah petot.</div>
-      <div style="overflow-x:auto;margin-bottom:16px;">
-        <table class="history-table">
-          <thead><tr><th>Minggu</th><th>GH</th><th>Populasi rata²</th><th>Hari gula</th><th>Kunjungan/sesi</th></tr></thead>
-          <tbody id="cekWeekBody"></tbody>
-        </table>
-      </div>
-
-      <h3 style="color:#2d5016;margin:18px 0 6px;">🔎 Petunjuk Koloni yang Sudah Berakhir</h3>
-      <div class="qc-hint" style="padding-top:0;">Dihitung dari data cek, gula, dan kunjungan sebelum koloni berakhir. Ini petunjuk, bukan kepastian penyebab.</div>
-      <div style="overflow-x:auto;margin-bottom:16px;">
-        <table class="history-table">
-          <thead><tr><th>Koloni</th><th>Umur</th><th>Berakhir</th><th>Petunjuk</th></tr></thead>
-          <tbody id="cekDiagBody"></tbody>
-        </table>
-      </div>
-
-      <h3 style="color:#2d5016;margin:18px 0 6px;">🗒️ Riwayat Cek</h3>
-      <div style="overflow-x:auto;">
-        <table class="history-table">
-          <thead><tr><th>Tanggal</th><th>GH</th><th>Isi</th><th style="text-align:center;">Aksi</th></tr></thead>
-          <tbody id="cekHistoryBody"></tbody>
-        </table>
-      </div>
-
-    </div>
 
     <!-- =====================================
          TREND DASHBOARD

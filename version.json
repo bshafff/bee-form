@@ -1,5 +1,5 @@
 {
-  "version": "2.5.2",
-  "released": "2026-12-14",
-  "notes": "Notifikasi melayang saat ada update (ada tombol Perbarui dan tutup); banner pasang aplikasi tidak lagi menutupi menu Pengaturan."
+  "version": "2.6.0",
+  "released": "2026-12-15",
+  "notes": "Menu Cek lebih ringkas; data, grafik, dan laporan pindah ke Lainnya > Data Cek Koloni; aplikasi lebih mudah dibuka saat offline."
 }

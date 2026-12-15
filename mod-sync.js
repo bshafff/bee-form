@@ -75,7 +75,7 @@ async function fetchAllDataFromSheet() {
     const activeTab = document.querySelector('.tab-content.active');
     if (activeTab && activeTab.id === 'tab-trend') renderTrendDashboard();
     if (activeTab && activeTab.id === 'tab-polinasi') renderPolinasiTab();
-    if (activeTab && activeTab.id === 'tab-cek') renderCekTab();
+    if (activeTab && activeTab.id.startsWith('tab-cek')) renderCekTab();
 
     setTimeout(() => { syncStatus.className = 'status'; }, 5000);
 

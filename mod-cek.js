@@ -219,13 +219,22 @@ function renderCekTab() {
       const cekTxt = s.lastCek ? `${cekShort(s.lastCek.tanggal)} (${cekAgo(s.cekHari)})` : 'belum pernah';
       const chips = s.buruk.map(t => `<span class="cek-chip">${qcEsc(t)}</span>`).join('');
 
+      const lok = lokasiText(lokasiKotak(gh, k, s.aktif));
+      const gulaRingkas = s.gulaHari === null ? '<span class="cek-late">Gula belum dicatat</span>'
+        : (s.gulaDue ? `<span class="cek-late">${s.gulaTelat === 0 ? 'Gula hari ini' : 'Gula telat ' + s.gulaTelat + ' hr'}</span>`
+          : `Gula ${set.gulaHari - s.gulaHari} hr lagi`);
+
       html += `<div class="bt-card ${cls}">
-        <div class="bt-top"><b>Kotak ${k}${s.aktif && s.aktif.koloni ? ' · ' + qcEsc(s.aktif.koloni) : ''}</b><span class="bt-days">${popTxt}</span></div>
-        <div>${batchLine}</div>
-        <div>🍯 ${gulaTxt}</div>
-        <div>Cek: ${cekTxt}</div>
-        <div>📍 ${(() => { const t = lokasiText(lokasiKotak(gh, k, s.aktif)); return t ? '<span class="bt-lok">' + t + '</span>' : '<span style="color:#999;">Lokasi belum diisi</span>'; })()}</div>
+        <div class="bt-top"><b>Kotak ${k}</b><span class="bt-days">${s.lastPop ? popTxt : '-'}</span></div>
+        <div>${gulaRingkas}</div>
         ${chips ? '<div>' + chips + '</div>' : ''}
+        <details class="cek-more"><summary>Detail</summary>
+          ${s.aktif && s.aktif.koloni ? '<div>' + qcEsc(s.aktif.koloni) + '</div>' : ''}
+          <div>${batchLine}</div>
+          <div>Gula: ${gulaTxt}</div>
+          <div>Cek: ${cekTxt}</div>
+          <div>Lokasi: ${lok ? '<span class="bt-lok">' + lok + '</span>' : 'belum diisi'}</div>
+        </details>
         <button type="button" class="bt-btn" data-gh="${gh}" data-k="${k}">Catat cek</button>
       </div>`;
     }
@@ -236,7 +245,7 @@ function renderCekTab() {
   const sum = document.getElementById('cekSummary');
   if (perhatian.length) {
     sum.className = 'bt-summary warn';
-    sum.innerHTML = '⚠️ Perlu perhatian:<br><span style="font-weight:500;font-size:13px;">' + perhatian.join('<br>') + '</span>';
+    sum.innerHTML = `<details><summary>⚠️ ${perhatian.length} kotak perlu perhatian (lihat)</summary><div style="font-weight:500;font-size:13px;">${perhatian.join('<br>')}</div></details>`;
   } else if (flat.length) {
     sum.className = 'bt-summary ok';
     sum.textContent = '✅ Populasi & cek semua kotak masih dalam batas.';
@@ -248,7 +257,7 @@ function renderCekTab() {
   const gs = document.getElementById('cekGulaSummary');
   if (perluGula.length) {
     gs.className = 'bt-summary warn';
-    gs.innerHTML = '🍯 Perlu gula: ' + perluGula.join(', ');
+    gs.innerHTML = `<details><summary>🍯 ${perluGula.length} kotak perlu gula (lihat)</summary><div style="font-weight:500;font-size:13px;">${perluGula.join('<br>')}</div></details>`;
   } else {
     gs.className = 'bt-summary ok';
     gs.textContent = '🍯 Jadwal gula aman (tiap ' + set.gulaHari + ' hari).';
@@ -518,6 +527,7 @@ function cekPrefill(gh, k) {
 }
 
 function cekEdit(localId) {
+  activateTab('tab-cek');
   const d = (localHistory.cek || []).find(x => x._localId === localId);
   if (!d) return;
   cekEditId = localId;

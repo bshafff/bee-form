@@ -167,7 +167,7 @@ function activateTab(tabName) {
   if (tabName === 'tab-trend') renderTrendDashboard();
   if (tabName === 'tab-polinasi') renderPolinasiTab();
   if (tabName === 'tab-batch') renderBatchTab();
-  if (tabName === 'tab-cek') renderCekTab();
+  if (tabName.startsWith('tab-cek')) renderCekTab();
 }
 
 // ============================================

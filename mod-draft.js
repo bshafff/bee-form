@@ -204,7 +204,7 @@ async function draftApply(ns, snap, media) {
   const gh = snap.gh || '';
   if (ns === 'kunjungan') updateBayRows(gh);
   else if (ns === 'qc') renderQcKotak(gh);
-  else renderCekKotak(gh);
+  else { renderCekKotak(gh); document.getElementById('cekFormBox').open = true; }
   Object.entries(snap.late || {}).forEach(([k, v]) => draftSetVal(draftFind(k), v));
 
   if (ns === 'kunjungan' && snap.bays) {

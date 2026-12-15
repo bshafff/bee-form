@@ -1,9 +1,9 @@
 // ============================================
 // SERVICE WORKER - BEE FORM PWA
-// VERSION 9 - skip version.json + cache Chart.js
+// VERSION 10 - cache dulu, supaya cepat dibuka saat offline
 // ============================================
 
-const CACHE_NAME = 'bee-form-v58';
+const CACHE_NAME = 'bee-form-v59';
 
 const urlsToCache = [
   './',
@@ -32,77 +32,52 @@ const urlsToCache = [
   'https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js'
 ];
 
+// Ambil semua file langsung dari server; disimpan hanya kalau SEMUA berhasil.
+const refresh = () => caches.open(CACHE_NAME).then(cache =>
+  cache.addAll(urlsToCache.map(u => new Request(u, { cache: 'reload' }))));
+
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache =>
-      Promise.allSettled(
-        urlsToCache.map(url =>
-          cache.add(url).catch(err => console.warn('Gagal cache:', url, err))
-        )
-      )
-    )
-  );
-  self.skipWaiting();
+  event.waitUntil(refresh().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then(cacheNames =>
-      Promise.all(
-        cacheNames.filter(name => name !== CACHE_NAME).map(name => caches.delete(name))
-      )
-    ).then(() => self.clients.claim())
+    caches.keys()
+      .then(names => Promise.all(names.filter(n => n !== CACHE_NAME).map(n => caches.delete(n))))
+      .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', event => {
   const req = event.request;
   const url = new URL(req.url);
-
-  // ============ SKIP: Apps Script (harus real-time) ============
-  if (url.href.includes('script.google') ||
-      url.href.includes('googleapis.com') ||
-      url.href.includes('gstatic.com')) {
-    return;
-  }
-
-  // ============ SKIP: version.json — JANGAN DI-CACHE ============
-  if (url.pathname.endsWith('version.json')) {
-    return;
-  }
-
-  // ============ Hanya handle GET ============
   if (req.method !== 'GET') return;
+  if (url.href.includes('script.google')) return;          // data: selalu dari server
+  if (url.pathname.endsWith('version.json')) return;       // cek versi: selalu dari server
 
-  // ============ Skip request dengan cache-bust (?v=, ?t=) ============
-  if (url.searchParams.has('v') || url.searchParams.has('t')) {
-    // Biarkan fetch langsung ke network (jangan intercept) 
-    return;
-  }
+  const isPage = req.mode === 'navigate';
+  const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
+  const isOwn = url.origin === self.location.origin;
+  if (!isOwn && !isFont && url.hostname !== 'cdn.jsdelivr.net') return;
 
+  // Cache dulu (tanpa menunggu sinyal), jaringan hanya kalau belum tersimpan
   event.respondWith(
-    fetch(req)
-      .then(response => {
-        if (response.status === 200 &&
-            (response.type === 'basic' || response.type === 'cors')) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(req, clone));
-        }
-        return response;
-      })
-      .catch(() =>
-        caches.match(req).then(cached => {
-          if (cached) return cached;
-          if (req.mode === 'navigate') return caches.match('./index.html');
-          return new Response('Offline', { status: 503 });
-        })
-      )
+    caches.match(isPage ? './index.html' : req).then(cached => cached || fetch(req).then(res => {
+      if (res.status === 200 || res.type === 'opaque') {
+        const clone = res.clone();
+        caches.open(CACHE_NAME).then(c => c.put(req, clone));
+      }
+      return res;
+    }))
   );
 });
 
-// ============ LISTEN: pesan dari app untuk skip waiting ============
 self.addEventListener('message', event => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
+  const type = event.data && event.data.type;
+  if (type === 'SKIP_WAITING') self.skipWaiting();
+  if (type === 'REFRESH') {
+    event.waitUntil(refresh().then(
+      () => event.ports[0].postMessage(true),
+      () => event.ports[0].postMessage(false)));
   }
 });

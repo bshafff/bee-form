@@ -447,3 +447,6 @@ input[type="date"], input[type="time"], input[type="month"] { min-width: 0; max-
 .banner-action:active { background: var(--leaf-deep); transform: scale(.97); }
 .banner-close { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 1rem; cursor: pointer; }
 .banner-close:active { background: var(--leaf-wash); }
+
+.cek-more summary { cursor: pointer; color: var(--muted); font-size: .78rem; padding: 6px 0; }
+.bt-summary summary { cursor: pointer; }
