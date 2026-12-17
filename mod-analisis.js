@@ -27,6 +27,8 @@ function polCorr(pairs) {
 }
 
 // per minggu: flowering per bay, kunjungan per bay, dan ukuran-ukuran GH
+const POL_BADWX = ['mendung', 'hujan', 'gerimis'];
+const polBadWeek = r => r.bad !== null && r.bad !== undefined && r.bad >= 0.5;
 function polWeeks(gh, mode) {
   const L = floList(gh), n = floBayN(gh);
   return L.map((w, i) => {
@@ -44,7 +46,9 @@ function polWeeks(gh, mode) {
     const match = pairs.length >= 5 ? polPearson(pairs.map(p => p[0]), pairs.map(p => p[1])) : null;   // kecocokan sebaran bunga-kunjungan antar bay
     let weak = [];
     if (pairs.length >= 5) { const mf = polMean(pairs.map(p => p[0])), mv = polMean(pairs.map(p => p[1])); weak = pairs.filter(p => p[0] >= mf && mv > 0 && p[1] < 0.5 * mv).map(p => ({ bay: p[2], f: p[0], v: p[1] })); }
-    return { ...w, sess, vb, F, V, visW, match, weak, nPairs: pairs.length };
+    const wx = items.filter(it => it.cuaca), badN = wx.filter(it => POL_BADWX.includes(String(it.cuaca).toLowerCase().trim())).length;
+    const bad = wx.length ? badN / wx.length : null;   // porsi sesi mendung/hujan/gerimis
+    return { ...w, sess, vb, F, V, visW, match, weak, nPairs: pairs.length, bad };
   });
 }
 function polUseRate(W) { const r = W.filter(x => x.reject !== null); return r.length > 0 && r.every(x => x.panen > 0); }
@@ -143,7 +147,7 @@ function polDetailHtml(A, gh, lag) {
   const rejAvg = A.rows.filter(r => r.rej !== null).map(r => r.rej), mean = rejAvg.length ? polMean(rejAvg) : null;
   const wk = A.rows.slice().reverse().slice(0, 12).map(r => {
     const col = (r.rej !== null && mean !== null && rejAvg.length >= 3) ? (r.rej > mean * 1.2 ? '#c62828' : (r.rej < mean * 0.8 ? '#2e7d32' : '#222')) : '#222';
-    return `<tr><td>${qcEsc(polShortWeek(r))}</td><td><b>${polF1(r.F)}</b></td><td>${r.sess}${r.sess && r.sess < 3 ? ' ⚠️' : ''}</td><td>${polF1(r.V)}</td><td>${polF1(r.visW)}</td><td>${r.match === null ? '-' : polFmtR(r.match)}</td>` +
+    return `<tr><td>${qcEsc(polShortWeek(r))}</td><td><b>${polF1(r.F)}</b></td><td>${r.sess}${r.sess && r.sess < 3 ? ' ⚠️' : ''}</td><td>${r.bad === null || r.bad === undefined ? '-' : Math.round(r.bad * 100) + '%'}</td><td>${polF1(r.V)}</td><td>${polF1(r.visW)}</td><td>${r.match === null ? '-' : polFmtR(r.match)}</td>` +
       `<td>${r.panenAt === null ? '<span style="color:#aaa;">-</span>' : polF1(r.panenAt)}</td><td style="color:${col};font-weight:700;">${r.rej === null ? '<span style="color:#aaa;font-weight:400;">-</span>' : polF1(r.rej) + A.unit}</td></tr>`;
   }).join('');
   const cr = (label, c) => `<tr><td>${label}</td><td>${c.n}</td><td><b>${polFmtR(c.r)}</b></td><td>${polFmtR(c.rho)}</td><td style="font-size:11px;">${c.r === null ? 'data belum cukup' : polStrength(c.r) + '<br>' + polCaveat(c)}</td></tr>`;
@@ -154,7 +158,7 @@ function polDetailHtml(A, gh, lag) {
   const html =
     (warn.length ? '<div style="background:#fff3e0;border:1px solid #fb8c00;border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:6px;">⚠️ ' + warn.join('<br>⚠️ ') + '</div>' : '') +
     head('Ringkasan GH per minggu · ' + gh) +
-    '<table class="weather-table"><thead><tr><th>Minggu</th><th>Flower</th><th>Sesi</th><th>Kunj</th><th>Dibobot</th><th>Cocok</th><th>Panen +' + lag + '</th><th>Reject +' + lag + '</th></tr></thead><tbody>' + wk + '</tbody></table>' +
+    '<table class="weather-table"><thead><tr><th>Minggu</th><th>Flower</th><th>Sesi</th><th>Mdg/hujan</th><th>Kunj</th><th>Dibobot</th><th>Cocok</th><th>Panen +' + lag + '</th><th>Reject +' + lag + '</th></tr></thead><tbody>' + wk + '</tbody></table>' +
     `<div style="font-size:11px;color:#888;margin:4px 0;">Flower &amp; Kunj = ${A.mode === 'sum' ? 'jumlah semua bay' : 'rata² per bay'} (kunjungan per sesi). <b>Dibobot</b> = kunjungan yang dirasakan bunga (dibobot flowering tiap bay). <b>Cocok</b> = korelasi sebaran bunga vs kunjungan antar bay. Panen/Reject = di minggu +${lag} (reject ${A.useRate ? 'dalam % dari panen' : 'dalam jumlah; isi total panen supaya jadi %'}). ⚠️ = kurang dari 3 sesi.</div>` +
     head('Flowering per bay (minggu × bay)') + polHeatHtml(A, 'F') +
     head('Kunjungan lebah per bay (rata² per sesi)') + polHeatHtml(A, 'V') +
@@ -219,7 +223,10 @@ function polWeekChart(A) {
   const W = 320, H = 150, L = 8, T = 10, B = 24, cw = W - 16, ch = H - T - B;
   const X = i => L + i * cw / (R.length - 1);
   const ser = [{ k: 'F', c: '#e91e63' }, { k: 'V', c: '#f9a825' }, { k: 'rej', c: '#c62828', d: '4 3' }];
-  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:440px;display:block;margin:auto;font-family:sans-serif;"><line x1="${L}" x2="${W - 8}" y1="${T + ch}" y2="${T + ch}" stroke="#ccc"/>`;
+  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:440px;display:block;margin:auto;font-family:sans-serif;">`;
+  const bw = cw / (R.length - 1);
+  R.forEach((r, i) => { if (polBadWeek(r)) s += `<rect x="${(X(i) - bw / 2).toFixed(1)}" y="${T}" width="${bw.toFixed(1)}" height="${ch}" fill="#e3f2fd"/>`; });
+  s += `<line x1="${L}" x2="${W - 8}" y1="${T + ch}" y2="${T + ch}" stroke="#ccc"/>`;
   ser.forEach(se => {
     const v = R.map(r => r[se.k]), mx = Math.max(0, ...v.filter(x => x !== null && x !== undefined)); if (!mx) return;
     let d = '', pen = false, dots = '';
@@ -227,7 +234,51 @@ function polWeekChart(A) {
     s += `<path d="${d}" fill="none" stroke="${se.c}" stroke-width="2"${se.d ? ' stroke-dasharray="' + se.d + '"' : ''}/>` + dots;
   });
   [0, Math.floor((R.length - 1) / 2), R.length - 1].filter((v, i, a) => a.indexOf(v) === i).forEach(i => { s += `<text x="${X(i)}" y="${H - 8}" font-size="9" text-anchor="${i === 0 ? 'start' : (i === R.length - 1 ? 'end' : 'middle')}" fill="#888">${qcEsc(polShortWeek(R[i]))}</text>`; });
-  return s + `</svg><div style="font-size:11px;color:#555;text-align:center;margin-top:2px;"><span style="color:#e91e63;">●</span> Bunga &nbsp;<span style="color:#f9a825;">●</span> Kunjungan &nbsp;<span style="color:#c62828;">┅</span> Reject (+${A.lag} mgg)</div>`;
+  return s + `</svg><div style="font-size:11px;color:#555;text-align:center;margin-top:2px;"><span style="color:#e91e63;">●</span> Bunga &nbsp;<span style="color:#f9a825;">●</span> Kunjungan &nbsp;<span style="color:#c62828;">┅</span> Reject (+${A.lag} mgg)${R.some(polBadWeek) ? ' &nbsp;<span style="background:#e3f2fd;padding:0 6px;">&nbsp;</span> mendung/hujan' : ''}</div>`;
+}
+// ---------- matriks bunga × kunjungan → reject (median split per minggu) ----------
+function polQuad(A) {
+  const P = A.rows.filter(r => r.F !== null && r.V !== null && r.rej !== null);
+  if (P.length < 4) return { ok: false, n: P.length };
+  const med = a => { const t = [...a].sort((x, y) => x - y), m = t.length >> 1; return t.length % 2 ? t[m] : (t[m - 1] + t[m]) / 2; };
+  const mf = med(P.map(r => r.F)), mv = med(P.map(r => r.V));
+  const q = { HH: { s: 0, n: 0 }, HL: { s: 0, n: 0 }, LH: { s: 0, n: 0 }, LL: { s: 0, n: 0 } };
+  P.forEach(r => { const k = (r.F > mf ? 'H' : 'L') + (r.V > mv ? 'H' : 'L'); q[k].s += r.rej; q[k].n++; });
+  Object.values(q).forEach(c => { c.avg = c.n ? c.s / c.n : null; });
+  const hl = P.filter(r => r.F > mf && !(r.V > mv)), sp = arr => ({ n: arr.length, avg: arr.length ? polMean(arr.map(r => r.rej)) : null });
+  const hlWx = sp(hl.filter(r => r.bad !== null && r.bad !== undefined && polBadWeek(r))), hlOk = sp(hl.filter(r => r.bad !== null && r.bad !== undefined && !polBadWeek(r)));
+  q.HL.wx = hlWx; q.HL.ok = hlOk;
+  const mean = polMean(P.map(r => r.rej)), f = c => polF1(c.avg) + A.unit, lines = [];
+  const cmp = (hi, lo, goodTxt, badTxt) => { const d = lo.avg - hi.avg, rel = d / Math.max(Math.abs(hi.avg), 1e-9); return rel >= 0.1 ? goodTxt : (rel <= -0.1 ? badTxt : 'Belum terlihat beda.'); };
+  if (q.HH.n && q.HL.n) lines.push(`Bunga banyak: kunjungan tinggi → reject ${f(q.HH)}, kunjungan rendah → ${f(q.HL)}. ` + cmp(q.HH, q.HL, 'Sesuai dugaan, kunjungan membantu.', 'Berlawanan dari dugaan.'));
+  else lines.push('Bunga banyak: belum ada pasangan kunjungan tinggi vs rendah.');
+  if (q.LH.n && q.LL.n) lines.push(`Bunga sedikit: kunjungan tinggi → reject ${f(q.LH)}, rendah → ${f(q.LL)}. ` + (Math.abs(q.LL.avg - q.LH.avg) / Math.max(mean, 1e-9) < 0.1 ? 'Reject tidak banyak beda.' : 'Reject bervariasi.'));
+  if (hlWx.n + hlOk.n > 0) {
+    let t = 'Bunga banyak + kunjungan rendah: ';
+    const parts = [];
+    if (hlWx.n) parts.push(`${hlWx.n} minggu karena cuaca mendung/hujan (reject ${f(hlWx)})`);
+    if (hlOk.n) parts.push(`${hlOk.n} minggu padahal cuaca cerah/berawan (reject ${f(hlOk)})`);
+    t += parts.join(', ') + '.';
+    if (hlOk.n && hlOk.avg > mean * 1.1) t += ' Yang cuaca layak tapi sepi → cek koloni / posisinya.';
+    else if (hlWx.n && !hlOk.n) t += ' Sepinya karena cuaca, bukan salah koloni.';
+    lines.splice(1, 0, t);
+    if (hlWx.n > hlOk.n && q.HH.n && q.HL.n) lines[0] += ' Tapi sepinya kebanyakan karena cuaca, jadi belum tentu karena koloni.';
+  }
+  return { ok: true, n: P.length, q, mean, mf, mv, lines };
+}
+function polQuadCol(c, mean) {
+  if (c.avg === null) return '#f5f5f5';
+  const r = c.avg / Math.max(mean, 1e-9);
+  return r < 0.85 ? '#c8e6c9' : (r > 1.15 ? '#ffcdd2' : '#fff8e1');
+}
+function polQuadHtml(A) {
+  const Q = polQuad(A);
+  if (!Q.ok) return '<div style="font-size:12.5px;color:#888;">Butuh minimal 4 minggu yang punya bunga + kunjungan + reject (baru ' + Q.n + ').</div>';
+  const cell = c => `<td style="background:${polQuadCol(c, Q.mean)};border-radius:8px;padding:10px 4px;"><div style="font-size:20px;font-weight:700;color:#222;">${c.avg === null ? '–' : polF1(c.avg) + A.unit}</div><div style="font-size:11px;color:#666;">${c.n} minggu${c.n === 1 ? ' ⚠' : ''}</div>${c.wx && c.n ? `<div style="font-size:10.5px;color:#1565c0;">mendung/hujan ${c.wx.n} · cerah ${c.ok.n}</div>` : ''}</td>`;
+  const th = t => `<th style="font-size:11px;color:#555;font-weight:700;padding:2px;">${t}</th>`;
+  return `<table style="width:100%;border-collapse:separate;border-spacing:4px;text-align:center;table-layout:fixed;"><tr><td style="width:24%"></td>${th('Kunjungan rendah')}${th('Kunjungan tinggi')}</tr><tr>${th('Bunga banyak')}${cell(Q.q.HL)}${cell(Q.q.HH)}</tr><tr>${th('Bunga sedikit')}${cell(Q.q.LL)}${cell(Q.q.LH)}</tr></table>` +
+    Q.lines.map(t => `<div style="font-size:12.5px;margin-top:6px;color:#333;">${qcEsc(t)}</div>`).join('') +
+    `<div style="font-size:11px;color:#999;margin-top:6px;">Hijau = reject rendah, merah = tinggi. Batas banyak/sedikit = median (bunga ${polF1(Q.mf)}, kunjungan ${polF1(Q.mv)}). Angka = reject +${A.lag} minggu${Q.n < 8 ? ' · data masih sedikit' : ''}.</div>`;
 }
 function polRender() {
   const box = document.getElementById('polOut'); if (!box) return;
@@ -241,6 +292,7 @@ function polRender() {
   const weak = latest ? (latest.weak.length ? latest.weak.map(x => `<span style="display:inline-block;background:#ffebee;color:#c62828;border-radius:12px;padding:3px 9px;margin:2px 4px 2px 0;font-size:12px;"><b>Bay ${x.bay}</b> · bunga ${polF1(x.f)} · ${polF1(x.v)}/sesi</span>`).join('') + line('Bunga banyak tapi kunjungan sepi → geser / cek koloni.') : '<span style="color:#2e7d32;font-size:13px;">✅ Semua bay berbunga banyak sudah dikunjungi.</span>') : '<span style="color:#999;font-size:12px;">Butuh data kunjungan + flowering ≥5 bay.</span>';
   box.innerHTML =
     `<div style="background:${v.bg};border-left:5px solid ${v.col};border-radius:8px;padding:10px 12px;"><div style="font-size:17px;font-weight:700;color:${v.col};">${v.ic} ${v.t}</div><div style="font-size:12.5px;margin-top:3px;color:#333;">${qcEsc(v.s)}</div><div style="font-size:11px;color:#888;margin-top:3px;">Jeda dipakai: ${lag} minggu${sel === 'auto' ? ' (otomatis)' : ''}</div></div>` +
+    card('Bunga × Kunjungan → Reject', polQuadHtml(A)) +
     card('Kunjungan lebah → Reject polinasi: jeda mana paling cocok?', polLagChart(A.scanVR, -1, bVR) + line(polLagLine(bVR, -1, 'Kunjungan tinggi diikuti reject lebih rendah.'))) +
     card('Bunga → Panen: jeda mana paling cocok?', polLagChart(A.scanFP, 1, bFP) + line(polLagLine(bFP, 1, 'Bunga banyak diikuti panen lebih banyak.'))) +
     card('Per minggu (skala relatif)', polWeekChart(A)) +
@@ -300,6 +352,32 @@ function polBlocks(m, ck) {
       ctx.fillStyle = '#888'; ctx.font = F(18); ctx.fillText('Jeda dipakai: ' + A.lag + ' minggu', PAD + 32, y + 88 + sl.length * 30 + 12);
     } }); }
 
+  // matriks bunga × kunjungan → reject
+  { const Q = polQuad(A);
+    section('Bunga × Kunjungan → Reject');
+    if (!Q.ok) note('Butuh minimal 4 minggu yang punya bunga + kunjungan + reject (baru ' + Q.n + ').', '#888');
+    else {
+      blocks.push({ h: 270, draw(ctx, y) {
+        const lw = 200, cw = (CW - lw) / 2, hh = 36, rh = 100, g = 8;
+        ctx.textAlign = 'center'; ctx.fillStyle = '#555'; ctx.font = F(20, true);
+        ctx.fillText('Kunjungan rendah', PAD + lw + cw / 2, y + 26); ctx.fillText('Kunjungan tinggi', PAD + lw + cw * 1.5, y + 26);
+        [['Bunga banyak', Q.q.HL, Q.q.HH], ['Bunga sedikit', Q.q.LL, Q.q.LH]].forEach(([lab, a, b], r) => {
+          const yy = y + hh + r * (rh + g);
+          ctx.fillStyle = '#555'; ctx.font = F(20, true); ctx.fillText(lab, PAD + lw / 2, yy + rh / 2 + 7);
+          [a, b].forEach((c, j) => {
+            const x = PAD + lw + j * cw + g / 2;
+            ctx.fillStyle = polQuadCol(c, Q.mean); ctx.fillRect(x, yy, cw - g, rh);
+            ctx.fillStyle = '#222'; ctx.font = F(36, true); ctx.fillText(c.avg === null ? '–' : polF1(c.avg) + A.unit, x + (cw - g) / 2, yy + 48);
+            ctx.fillStyle = '#666'; ctx.font = F(18); ctx.fillText(c.n + ' minggu' + (c.n === 1 ? ' (!)' : ''), x + (cw - g) / 2, yy + 74);
+            if (c.wx && c.n) { ctx.fillStyle = '#1565c0'; ctx.font = F(15); ctx.fillText('mendung/hujan ' + c.wx.n + ' · cerah ' + c.ok.n, x + (cw - g) / 2, yy + 94); }
+          });
+        });
+        ctx.textAlign = 'left'; ctx.fillStyle = '#888'; ctx.font = F(16);
+        ctx.fillText('Hijau = reject rendah, merah = tinggi · batas banyak/sedikit = median (bunga ' + polF1(Q.mf) + ', kunjungan ' + polF1(Q.mv) + ') · reject +' + A.lag + ' minggu' + (Q.n < 8 ? ' · data masih sedikit' : ''), PAD, y + hh + 2 * (rh + g) + 18);
+      } });
+      Q.lines.forEach(t => note(t));
+    } }
+
   // grafik batang r per jeda
   const lagChart = (scan, dir, best) => blocks.push({ h: 326, draw(ctx, y) {
     const zero = y + 140, amp = 80, step = CW / scan.length, bw = step * 0.55;
@@ -336,7 +414,9 @@ function polBlocks(m, ck) {
     blocks.push({ h: 360, draw(ctx, y) {
       let lx = PAD + 10; ctx.font = F(20);
       ser.forEach(se => { ctx.fillStyle = se.c; ctx.fillRect(lx, y + 10, 22, 6); ctx.fillStyle = '#333'; ctx.fillText(se.n, lx + 30, y + 20); lx += 30 + ctx.measureText(se.n).width + 30; });
-      const x0 = PAD + 16, pw = CW - 32, y0 = y + 50, ph = 240, X = i => x0 + i * pw / (R.length - 1);
+      const x0 = PAD + 16, pw = CW - 32, y0 = y + 50, ph = 240, X = i => x0 + i * pw / (R.length - 1), sw = pw / (R.length - 1);
+      R.forEach((r, i) => { if (polBadWeek(r)) { ctx.fillStyle = '#e3f2fd'; ctx.fillRect(X(i) - sw / 2, y0, sw, ph); } });
+      if (R.some(polBadWeek)) { ctx.fillStyle = '#e3f2fd'; ctx.fillRect(lx, y + 28, 22, 14); ctx.fillStyle = '#333'; ctx.font = F(18); ctx.fillText('mendung/hujan', lx + 30, y + 41); }
       ctx.strokeStyle = '#eee'; ctx.lineWidth = 1; [0, .5, 1].forEach(f => { ctx.beginPath(); ctx.moveTo(PAD, y0 + ph * f); ctx.lineTo(PAD + CW, y0 + ph * f); ctx.stroke(); });
       ctx.strokeStyle = '#bbb'; ctx.beginPath(); ctx.moveTo(PAD, y0 + ph); ctx.lineTo(PAD + CW, y0 + ph); ctx.stroke();
       ser.forEach(se => {

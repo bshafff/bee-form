@@ -1,5 +1,5 @@
 {
-  "version": "2.7.1",
+  "version": "2.8.1",
   "released": "2026-12-17",
-  "notes": "Laporan Analisis Polinasi ikut diringkas: verdict, grafik jeda paling cocok, grafik mingguan, bay perlu dicek."
+  "notes": "Analisis polinasi memperhitungkan cuaca: kunjungan rendah dipisah karena mendung/hujan vs padahal cerah, pita cuaca di grafik mingguan."
 }
