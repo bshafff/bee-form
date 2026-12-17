@@ -1,5 +1,5 @@
 {
-  "version": "2.7.0",
+  "version": "2.7.1",
   "released": "2026-12-17",
-  "notes": "Tab Analisis polinasi lebih ringkas: verdict, grafik jeda paling cocok (otomatis), grafik mingguan, bay perlu dicek."
+  "notes": "Laporan Analisis Polinasi ikut diringkas: verdict, grafik jeda paling cocok, grafik mingguan, bay perlu dicek."
 }

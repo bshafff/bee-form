@@ -279,9 +279,10 @@ function polReportOpen() {
 
 function polBlocks(m, ck) {
   const { F, wrap, fit } = ck, A = m.A;
-  const W = 1080, PAD = 28, CW = W - PAD * 2, G = '#2d5016', blocks = [], info = ck.info, n = A.n;
+  const W = 1080, PAD = 28, CW = W - PAD * 2, G = '#2d5016', blocks = [], info = ck.info;
   const section = t => blocks.push({ h: 44, keep: true, draw(ctx, y) { ctx.fillStyle = G; ctx.fillRect(PAD, y + 4, 7, 30); ctx.font = F(26, true); ctx.fillText(t, PAD + 18, y + 29); } });
-  const modeTxt = A.mode === 'sum' ? 'jumlah semua bay' : 'rata² per bay';
+  const note = (t, col) => { const ls = wrap(t, CW - 8, F(22)); blocks.push({ h: ls.length * 30 + 12, draw(ctx, y) { ctx.fillStyle = col || '#222'; ctx.font = F(22); ls.forEach((l, i) => ctx.fillText(l, PAD + 4, y + 24 + i * 30)); } }); };
+  const plain = h => h.replace(/<[^>]+>/g, '');
 
   blocks.push({ h: 118, draw(ctx, y) {
     ctx.fillStyle = G; ctx.font = F(38, true); ctx.fillText('Laporan Analisis Polinasi' + (info.total > 1 ? '  (' + info.n + '/' + info.total + ')' : ''), PAD, y + 40);
@@ -290,143 +291,75 @@ function polBlocks(m, ck) {
     ctx.fillStyle = G; ctx.fillRect(PAD, y + 110, CW, 4);
   } });
 
-  const lastW = A.W[A.W.length - 1], lastV = [...A.W].reverse().find(w => w.sess > 0 && w.V !== null), withVis = [...A.W].reverse().find(w => w.sess > 0 && w.nPairs >= 5);
-  const cards = [
-    { n: String(A.W.length), l: 'minggu data' }, { n: polF1(lastW.F), l: 'flowering terakhir' }, { n: polF1(lastV ? lastV.V : null), l: 'kunjungan terakhir' },
-    { n: polFmtR(A.bay.spatial.r), l: 'r bunga↔kunj antar bay' }, { n: polFmtR(A.c.vr.r), l: 'r kunj → reject' }, { n: withVis ? String(withVis.weak.length) : '-', l: 'bay rawan terakhir' }
-  ];
-  blocks.push({ h: 96, draw(ctx, y) {
-    const gap = 10, bw = (CW - gap * 5) / 6;
-    cards.forEach((c, i) => {
-      const x = PAD + i * (bw + gap);
-      ctx.fillStyle = '#f6faf0'; ctx.fillRect(x, y, bw, 88); ctx.strokeStyle = '#d7e3c8'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, bw - 1, 87);
-      ctx.textAlign = 'center'; ctx.fillStyle = G; ctx.font = F(30, true); ctx.fillText(fit(ctx, c.n, bw - 8), x + bw / 2, y + 38);
-      ctx.fillStyle = '#555'; ctx.font = F(14); ctx.fillText(fit(ctx, c.l, bw - 6), x + bw / 2, y + 66); ctx.textAlign = 'left';
-    });
-  } });
-
-  { const ins = polInsights(A).map(t => wrap('• ' + t, CW - 40, F(19))), hh = 20 + 34 + ins.reduce((a, l) => a + l.length * 26, 0) + 10;
+  // verdict
+  { const v = polVerdict(A), sl = wrap(v.s, CW - 50, F(22)), hh = 24 + 44 + sl.length * 30 + 36;
     blocks.push({ h: hh, draw(ctx, y) {
-      ctx.fillStyle = '#fff8e1'; ctx.fillRect(PAD, y, CW, hh); ctx.strokeStyle = '#f0b429'; ctx.lineWidth = 2; ctx.strokeRect(PAD + 1, y + 1, CW - 2, hh - 2);
-      ctx.fillStyle = '#222'; ctx.font = F(22, true); ctx.fillText('Kesimpulan otomatis', PAD + 18, y + 34);
-      ctx.font = F(19); let yy = y + 40; ins.forEach(l => l.forEach(t => { yy += 26; ctx.fillText(t, PAD + 18, yy - 4); }));
+      ctx.fillStyle = v.bg; ctx.fillRect(PAD, y, CW, hh - 8); ctx.fillStyle = v.col; ctx.fillRect(PAD, y, 12, hh - 8);
+      ctx.font = F(36, true); ctx.fillText(v.t, PAD + 32, y + 52);
+      ctx.fillStyle = '#333'; ctx.font = F(22); sl.forEach((l, i) => ctx.fillText(l, PAD + 32, y + 88 + i * 30));
+      ctx.fillStyle = '#888'; ctx.font = F(18); ctx.fillText('Jeda dipakai: ' + A.lag + ' minggu', PAD + 32, y + 88 + sl.length * 30 + 12);
     } }); }
 
-  // grafik mingguan: flowering (kiri) vs kunjungan (kanan)
-  const Wk = A.W.slice(-10);
-  if (Wk.length >= 2) {
-    section('Flowering vs kunjungan per minggu');
-    const maxV = Math.max(1, ...Wk.map(w => w.V || 0));
-    const series = [{ name: 'Flowering (' + modeTxt + ')', color: '#e11d48', data: Wk.map(w => w.F) }, { name: 'Kunjungan / sesi (sumbu kanan)', color: '#2d5016', data: Wk.map(w => w.V === null ? null : w.V), axis: 'r', dash: true }];
-    blocks.push({ h: 340, draw(ctx, y) { trepChart(ctx, F, PAD, y, CW, 340, { labels: Wk.map(w => w.from.slice(8) + '/' + w.from.slice(5, 7)), series, right: true, rmax: trepNice(maxV * 1.1) }); } });
+  // grafik batang r per jeda
+  const lagChart = (scan, dir, best) => blocks.push({ h: 326, draw(ctx, y) {
+    const zero = y + 140, amp = 80, step = CW / scan.length, bw = step * 0.55;
+    scan.forEach((x, i) => { if (best && best.lag === x.lag) { ctx.fillStyle = '#fff8e1'; ctx.fillRect(PAD + step * i + 4, y + 4, step - 8, 290); } });
+    ctx.strokeStyle = '#bbb'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(PAD, zero); ctx.lineTo(PAD + CW, zero); ctx.stroke();
+    ctx.textAlign = 'center';
+    scan.forEach((x, i) => {
+      const mid = PAD + step * i + step / 2, ok = x.r !== null && x.n >= 4, isB = best && best.lag === x.lag;
+      if (ok) {
+        const h = Math.max(3, Math.abs(x.r) * amp), good = x.r * dir > 0, yy = x.r >= 0 ? zero - h : zero;
+        ctx.fillStyle = good ? (isB ? '#2e7d32' : '#a5d6a7') : (isB ? '#e65100' : '#ffcc80'); ctx.fillRect(mid - bw / 2, yy, bw, h);
+        if (isB) { ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.strokeRect(mid - bw / 2, yy, bw, h); }
+        ctx.fillStyle = '#222'; ctx.font = F(22, isB); ctx.fillText(polFmtR(x.r), mid, x.r >= 0 ? yy - 10 : yy + h + 26);
+        if (isB) { ctx.fillStyle = '#f9a825'; ctx.font = F(30, true); ctx.fillText('★', mid, y + 34); }
+      } else { ctx.fillStyle = '#bbb'; ctx.font = F(22); ctx.fillText('–', mid, zero - 10); }
+      ctx.fillStyle = '#222'; ctx.font = F(28, true); ctx.fillText(String(x.lag), mid, y + 268);
+      ctx.fillStyle = '#999'; ctx.font = F(16); ctx.fillText('n=' + x.n, mid, y + 290);
+    });
+    ctx.fillStyle = '#777'; ctx.font = F(17); ctx.fillText('jeda (minggu)', PAD + CW / 2, y + 316); ctx.textAlign = 'left';
+  } });
+  const bVR = polBest(A.scanVR, -1), bFP = polBest(A.scanFP, 1);
+  section('Kunjungan lebah → Reject polinasi: jeda mana paling cocok?');
+  lagChart(A.scanVR, -1, bVR);
+  note(plain(polLagLine(bVR, -1, 'Kunjungan tinggi diikuti reject lebih rendah.')));
+  section('Bunga → Panen: jeda mana paling cocok?');
+  lagChart(A.scanFP, 1, bFP);
+  note(plain(polLagLine(bFP, 1, 'Bunga banyak diikuti panen lebih banyak.')));
+
+  // grafik mingguan (skala relatif)
+  const R = A.rows.slice(-12);
+  if (R.length >= 2) {
+    section('Per minggu (skala relatif)');
+    const ser = [{ k: 'F', c: '#e91e63', n: 'Bunga' }, { k: 'V', c: '#f9a825', n: 'Kunjungan' }, { k: 'rej', c: '#c62828', n: 'Reject (+' + A.lag + ' mgg)', d: [10, 7] }];
+    blocks.push({ h: 360, draw(ctx, y) {
+      let lx = PAD + 10; ctx.font = F(20);
+      ser.forEach(se => { ctx.fillStyle = se.c; ctx.fillRect(lx, y + 10, 22, 6); ctx.fillStyle = '#333'; ctx.fillText(se.n, lx + 30, y + 20); lx += 30 + ctx.measureText(se.n).width + 30; });
+      const x0 = PAD + 16, pw = CW - 32, y0 = y + 50, ph = 240, X = i => x0 + i * pw / (R.length - 1);
+      ctx.strokeStyle = '#eee'; ctx.lineWidth = 1; [0, .5, 1].forEach(f => { ctx.beginPath(); ctx.moveTo(PAD, y0 + ph * f); ctx.lineTo(PAD + CW, y0 + ph * f); ctx.stroke(); });
+      ctx.strokeStyle = '#bbb'; ctx.beginPath(); ctx.moveTo(PAD, y0 + ph); ctx.lineTo(PAD + CW, y0 + ph); ctx.stroke();
+      ser.forEach(se => {
+        const v = R.map(r => r[se.k]), mx = Math.max(0, ...v.filter(q => q !== null && q !== undefined)); if (!mx) return;
+        ctx.strokeStyle = se.c; ctx.fillStyle = se.c; ctx.lineWidth = 4; ctx.setLineDash(se.d || []); let pen = false; ctx.beginPath();
+        v.forEach((q, i) => { if (q === null || q === undefined) { pen = false; return; } const px = X(i), py = y0 + ph - q / mx * ph; if (pen) ctx.lineTo(px, py); else ctx.moveTo(px, py); pen = true; });
+        ctx.stroke(); ctx.setLineDash([]);
+        v.forEach((q, i) => { if (q === null || q === undefined) return; ctx.beginPath(); ctx.arc(X(i), y0 + ph - q / mx * ph, 6, 0, 7); ctx.fill(); });
+      });
+      ctx.fillStyle = '#666'; ctx.font = F(17); ctx.textAlign = 'center';
+      R.forEach((r, i) => { if (R.length > 8 && i % 2 && i !== R.length - 1) return; ctx.fillText(r.from.slice(8) + '/' + r.from.slice(5, 7), X(i), y0 + ph + 30); });
+      ctx.textAlign = 'left';
+    } });
   }
 
-  // peta panas bay × minggu
-  const heat = (kind, title) => {
-    const Ws = A.W.slice(-9), nc = Ws.length, firstW = 96, lastWd = 110, cwid = (CW - firstW - lastWd) / Math.max(1, nc), rowH = 38, headH = 56;
-    const get = (w, b) => kind === 'F' ? w.bays[b] : w.vb[b];
-    let max = 0; Ws.forEach(w => { for (let b = 0; b < n; b++) { const v = get(w, b); if (v !== null && v > max) max = v; } });
-    section(title);
-    blocks.push({ h: headH + n * rowH + rowH + 4, draw(ctx, y) {
-      ctx.strokeStyle = '#cccccc'; ctx.lineWidth = 1;
-      const box = (x, yy, w, h, fill) => { if (fill) { ctx.fillStyle = fill; ctx.fillRect(x, yy, w, h); } ctx.strokeRect(x + 0.5, yy + 0.5, w - 1, h - 1); };
-      ctx.textAlign = 'center';
-      box(PAD, y, firstW, headH, '#eef3e6'); ctx.fillStyle = '#222'; ctx.font = F(16, true); ctx.fillText('BAY', PAD + firstW / 2, y + 34);
-      Ws.forEach((w, j) => { const x = PAD + firstW + j * cwid; box(x, y, cwid, headH, '#eef3e6'); ctx.fillStyle = '#222'; ctx.font = F(nc > 7 ? 15 : 17, true); ctx.fillText((+w.from.slice(8)) + '–' + (+w.to.slice(8)), x + cwid / 2, y + 24); ctx.fillStyle = '#666'; ctx.font = F(14); ctx.fillText(REP_BULAN[+w.to.slice(5, 7) - 1], x + cwid / 2, y + 44); });
-      const xl = PAD + firstW + nc * cwid; box(xl, y, lastWd, headH, '#eef3e6'); ctx.fillStyle = '#222'; ctx.font = F(16, true); ctx.fillText('RATA²', xl + lastWd / 2, y + 34);
-      for (let b = 0; b < n; b++) {
-        const yy = y + headH + b * rowH, arr = Ws.map(w => get(w, b)).filter(v => v !== null);
-        box(PAD, yy, firstW, rowH, '#fff'); ctx.fillStyle = '#222'; ctx.font = F(19, true); ctx.fillText('Bay ' + (b + 1), PAD + firstW / 2, yy + 27);
-        Ws.forEach((w, j) => {
-          const x = PAD + firstW + j * cwid, v = get(w, b);
-          if (v !== null) { const t = max ? v / max : 0; box(x, yy, cwid, rowH, `rgb(${Math.round(246 - t * 172)},${Math.round(250 - t * 126)},${Math.round(240 - t * 196)})`); ctx.fillStyle = t > 0.6 ? '#fff' : '#222'; ctx.font = F(nc > 7 ? 17 : 19); ctx.fillText(polF1(v), x + cwid / 2, yy + 27); }
-          else { box(x, yy, cwid, rowH, '#fafafa'); ctx.fillStyle = '#aaa'; ctx.font = F(19); ctx.fillText('-', x + cwid / 2, yy + 27); }
-        });
-        box(xl, yy, lastWd, rowH, '#f6faf0'); ctx.fillStyle = G; ctx.font = F(20, true); ctx.fillText(arr.length ? polF1(polMean(arr)) : '-', xl + lastWd / 2, yy + 27);
-      }
-      const fy = y + headH + n * rowH;
-      box(PAD, fy, firstW, rowH, '#eef3e6'); ctx.fillStyle = '#222'; ctx.font = F(15, true); ctx.fillText(A.mode === 'sum' ? 'Jumlah' : 'Rata²', PAD + firstW / 2, fy + 26);
-      Ws.forEach((w, j) => { const x = PAD + firstW + j * cwid; box(x, fy, cwid, rowH, '#eef3e6'); ctx.fillStyle = G; ctx.font = F(18, true); ctx.fillText(polF1(kind === 'F' ? w.F : w.V), x + cwid / 2, fy + 27); });
-      box(xl, fy, lastWd, rowH, '#eef3e6'); ctx.textAlign = 'left';
-    } });
-  };
-  heat('F', 'Flowering per bay (minggu × bay)');
-  heat('V', 'Kunjungan lebah per bay (rata² per sesi)');
+  // bay perlu dicek
+  const latest = [...A.W].reverse().find(w => w.sess > 0 && w.nPairs >= 5);
+  section('Bay yang perlu dicek' + (latest ? ' · minggu ' + polShortWeek(latest) : ''));
+  if (!latest) note('Butuh data kunjungan + flowering minimal 5 bay.', '#888');
+  else if (latest.weak.length) { note(latest.weak.map(x => 'Bay ' + x.bay + ' (bunga ' + polF1(x.f) + ', ' + polF1(x.v) + '/sesi)').join(' · '), '#c62828'); note('Bunga banyak tapi kunjungan sepi → geser / cek koloni.', '#555'); }
+  else note('Semua bay berbunga banyak sudah dikunjungi.', '#2e7d32');
 
-  // ringkasan GH per minggu
-  { section('Ringkasan GH per minggu');
-    const rows = A.rows.slice(-12), cw = [196, 120, 100, 120, 130, 110, 120, 128], rowH = 44;
-    blocks.push({ h: 38 + rows.length * rowH + 50, draw(ctx, y) {
-      const heads = ['MINGGU', 'FLOWER', 'SESI', 'KUNJ', 'DIBOBOT', 'COCOK', 'PANEN +' + A.lag, 'REJECT +' + A.lag + (A.useRate ? ' %' : '')]; let x = PAD;
-      ctx.strokeStyle = '#cccccc'; ctx.lineWidth = 1;
-      heads.forEach((t, i) => { ctx.fillStyle = '#eef3e6'; ctx.fillRect(x, y, cw[i], 36); ctx.strokeRect(x + 0.5, y + 0.5, cw[i] - 1, 35); ctx.fillStyle = '#222'; ctx.font = F(13, true); ctx.fillText(t, x + 8, y + 24); x += cw[i]; });
-      const rv = rows.filter(r => r.rej !== null).map(r => r.rej), mean = rv.length ? polMean(rv) : null;
-      rows.forEach((r, k) => {
-        const yy = y + 36 + k * rowH; x = PAD;
-        cw.forEach(c => { ctx.strokeStyle = '#cccccc'; ctx.strokeRect(x + 0.5, yy + 0.5, c - 1, rowH - 1); x += c; });
-        const vals = [polShortWeek(r), polF1(r.F), r.sess + (r.sess && r.sess < 3 ? ' ⚠' : ''), polF1(r.V), polF1(r.visW), r.match === null ? '-' : polFmtR(r.match), r.panenAt === null ? '-' : polF1(r.panenAt), r.rej === null ? '-' : polF1(r.rej) + (A.useRate ? '%' : '')];
-        x = PAD;
-        vals.forEach((v, i) => {
-          ctx.fillStyle = i === 7 && r.rej !== null && mean !== null && rv.length >= 3 ? (r.rej > mean * 1.2 ? '#c62828' : (r.rej < mean * 0.8 ? '#2e7d32' : '#222')) : (i === 1 ? '#e11d48' : (i === 3 ? G : '#222'));
-          ctx.font = F(i === 0 ? 18 : 19, i === 1 || i === 3 || i === 7); ctx.fillText(fit(ctx, String(v), cw[i] - 14), x + 8, yy + 29); x += cw[i];
-        });
-      });
-      ctx.fillStyle = '#888'; ctx.font = F(14);
-      ctx.fillText('Flower & Kunj = ' + modeTxt + '. Dibobot = kunjungan yang dirasakan bunga. Cocok = r sebaran bunga vs kunjungan antar bay. ⚠ = kurang dari 3 sesi.', PAD, y + 36 + rows.length * rowH + 22);
-      ctx.fillText('Reject ' + (A.useRate ? 'dalam % dari total panen' : 'dalam jumlah') + '; merah/hijau = di atas/bawah rata² reject.', PAD, y + 36 + rows.length * rowH + 42);
-    } }); }
-
-  // korelasi per bay
-  { section('Per bay: kunjungan vs flowering antar minggu');
-    const cw = [100, 160, 160, 90, 130, 384], rowH = 40, pb = A.bay.perBay.filter(x => x.n > 0);
-    blocks.push({ h: 38 + pb.length * rowH + 4, draw(ctx, y) {
-      const heads = ['BAY', 'BUNGA RATA²', 'KUNJ RATA²', 'n', 'r', 'ARTI']; let x = PAD;
-      ctx.strokeStyle = '#cccccc'; ctx.lineWidth = 1;
-      heads.forEach((t, i) => { ctx.fillStyle = '#eef3e6'; ctx.fillRect(x, y, cw[i], 36); ctx.strokeRect(x + 0.5, y + 0.5, cw[i] - 1, 35); ctx.fillStyle = '#222'; ctx.font = F(14, true); ctx.fillText(t, x + 9, y + 24); x += cw[i]; });
-      pb.forEach((r, k) => {
-        const yy = y + 36 + k * rowH; x = PAD;
-        cw.forEach(c => { ctx.strokeStyle = '#cccccc'; ctx.strokeRect(x + 0.5, yy + 0.5, c - 1, rowH - 1); x += c; });
-        const arti = r.r === null ? 'data belum cukup' : polStrength(r.r) + (r.n < 6 ? ' · n kecil' : '');
-        const vals = ['Bay ' + r.bay, polF1(r.f), polF1(r.v), r.n + (r.n < 6 ? ' ⚠' : ''), polFmtR(r.r), arti]; x = PAD;
-        vals.forEach((v, i) => { ctx.fillStyle = i === 4 && r.r !== null ? (r.r >= 0.3 ? '#2e7d32' : (r.r <= -0.3 ? '#c62828' : '#222')) : '#222'; ctx.font = F(19, i === 0 || i === 4); ctx.fillText(fit(ctx, String(v), cw[i] - 16), x + 9, yy + 27); x += cw[i]; });
-      });
-    } });
-    const b = A.bay, lines = [['Semua titik bay-minggu', b.pooled], ['Antar bay (minggu sama)', b.spatial], ['Dalam bay (antar minggu)', b.temporal]].map(([l, c]) => wrap(l + ': r=' + polFmtR(c.r) + ', ρ=' + polFmtR(c.rho) + ' (n=' + c.n + (c.r !== null ? ', ' + polStrength(c.r) : '') + ')', CW - 30, F(19)));
-    const hh = 16 + lines.reduce((a, l) => a + l.length * 26, 0);
-    blocks.push({ h: hh, draw(ctx, y) { ctx.fillStyle = '#f6faf0'; ctx.fillRect(PAD, y, CW, hh); ctx.strokeStyle = '#d7e3c8'; ctx.strokeRect(PAD + 0.5, y + 0.5, CW - 1, hh - 1); ctx.fillStyle = '#222'; ctx.font = F(19); let yy = y + 6; lines.forEach(l => l.forEach(t => { yy += 26; ctx.fillText(t, PAD + 15, yy - 4); })); } }); }
-
-  // hubungan dengan panen & reject GH
-  { section('Hubungan dengan panen & reject GH (jeda ' + A.lag + ' minggu)');
-    const cw = [470, 80, 110, 110, 254], rowH = 50, c = A.c;
-    const rowsC = [['Flowering ↔ kunjungan (minggu sama)', c.vf], ['Flowering → panen +' + A.lag, c.fp], ['Flowering → reject +' + A.lag, c.fr], ['Kunjungan → reject +' + A.lag, c.vr], ['Kunj dibobot flowering → reject +' + A.lag, c.wr], ['Kecocokan bay → reject +' + A.lag, c.mr]];
-    blocks.push({ h: 38 + rowsC.length * rowH + 8, draw(ctx, y) {
-      const heads = ['HUBUNGAN', 'n', 'r', 'ρ', 'ARTI']; let x = PAD;
-      ctx.strokeStyle = '#cccccc'; ctx.lineWidth = 1;
-      heads.forEach((t, i) => { ctx.fillStyle = '#eef3e6'; ctx.fillRect(x, y, cw[i], 36); ctx.strokeRect(x + 0.5, y + 0.5, cw[i] - 1, 35); ctx.fillStyle = '#222'; ctx.font = F(14, true); ctx.fillText(t, x + 9, y + 24); x += cw[i]; });
-      rowsC.forEach(([l, r], k) => {
-        const yy = y + 36 + k * rowH; x = PAD;
-        cw.forEach(w => { ctx.strokeStyle = '#cccccc'; ctx.strokeRect(x + 0.5, yy + 0.5, w - 1, rowH - 1); x += w; });
-        x = PAD; ctx.fillStyle = '#222'; ctx.font = F(19); ctx.fillText(fit(ctx, l, cw[0] - 16), x + 9, yy + 31); x += cw[0];
-        ctx.fillText(String(r.n), x + 9, yy + 31); x += cw[1];
-        ctx.font = F(20, true); ctx.fillStyle = r.r === null ? '#888' : '#222'; ctx.fillText(polFmtR(r.r), x + 9, yy + 31); x += cw[2];
-        ctx.font = F(19); ctx.fillStyle = '#444'; ctx.fillText(polFmtR(r.rho), x + 9, yy + 31); x += cw[3];
-        ctx.font = F(15); ctx.fillStyle = '#555';
-        if (r.r === null) ctx.fillText('data belum cukup', x + 9, yy + 31); else { ctx.fillText(polStrength(r.r), x + 9, yy + 22); ctx.fillText(polCaveat(r), x + 9, yy + 41); }
-      });
-    } });
-    const sc = [['Kunj → reject', A.scanVR], ['Flower → panen', A.scanFP]];
-    blocks.push({ h: 36 + 2 * 40 + 28, draw(ctx, y) {
-      const w0 = 220, wc = (CW - w0) / 6; ctx.strokeStyle = '#cccccc'; ctx.lineWidth = 1; ctx.textAlign = 'left';
-      ctx.fillStyle = '#eef3e6'; ctx.fillRect(PAD, y, CW, 36); ctx.strokeRect(PAD + 0.5, y + 0.5, CW - 1, 35); ctx.fillStyle = '#222'; ctx.font = F(14, true); ctx.fillText('r MENURUT JEDA', PAD + 9, y + 24);
-      for (let i = 0; i < 6; i++) { ctx.textAlign = 'center'; ctx.fillText(i + ' mgg', PAD + w0 + i * wc + wc / 2, y + 24); }
-      sc.forEach(([l, arr], k) => {
-        const yy = y + 36 + k * 40; ctx.textAlign = 'left'; ctx.strokeRect(PAD + 0.5, yy + 0.5, w0 - 1, 39); ctx.fillStyle = '#222'; ctx.font = F(18, true); ctx.fillText(l, PAD + 9, yy + 27);
-        arr.forEach((x, i) => { ctx.strokeRect(PAD + w0 + i * wc + 0.5, yy + 0.5, wc - 1, 39); ctx.textAlign = 'center'; ctx.font = F(19); ctx.fillStyle = x.n >= 3 ? '#222' : '#aaa'; ctx.fillText(x.n >= 3 ? polFmtR(x.r) : '-', PAD + w0 + i * wc + wc / 2, yy + 27); });
-      });
-      ctx.textAlign = 'left'; ctx.fillStyle = '#888'; ctx.font = F(14); ctx.fillText('Jeda yang paling kuat belum tentu benar kalau n kecil; baca sebagai petunjuk.', PAD, y + 36 + 2 * 40 + 20);
-    } }); }
-
-  const fl = wrap('Catatan: flowering per bay dari tim fertigasi; kunjungan = rata² kunjungan per sesi pengamatan di bay itu (hari Minggu ikut minggu sebelumnya). Korelasi bukan bukti sebab-akibat. Dibuat dari aplikasi bee-form · ' + m.stamp, CW, F(15));
+  const fl = wrap('Korelasi bukan bukti sebab-akibat. Dibuat dari aplikasi bee-form · ' + m.stamp, CW, F(15));
   blocks.push({ h: 18 + fl.length * 21, draw(ctx, y) { ctx.fillStyle = '#cccccc'; ctx.fillRect(PAD, y, CW, 1); ctx.fillStyle = '#777'; ctx.font = F(15); fl.forEach((t, i) => ctx.fillText(t, PAD, y + 22 + i * 21)); } });
   return blocks;
 }
