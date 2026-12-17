@@ -623,10 +623,9 @@
         <summary>🔬 Analisis polinasi per bay</summary>
         <div class="row-inputs" style="margin-top:12px;">
           <div class="form-group"><label for="polGh">Greenhouse</label><select id="polGh" onchange="polRender()"><option value="GH 1">GH 1</option><option value="GH 2" selected>GH 2</option></select></div>
-          <div class="form-group"><label for="polLag">Jeda flowering → panen</label><select id="polLag" onchange="polRender()"><option value="2">2 minggu</option><option value="3" selected>3 minggu</option><option value="4">4 minggu</option></select></div>
+          <div class="form-group"><label for="polLag">Jeda bunga → panen</label><select id="polLag" onchange="polRender()"><option value="auto" selected>Otomatis (paling cocok)</option><option value="1">1 minggu</option><option value="2">2 minggu</option><option value="3">3 minggu</option><option value="4">4 minggu</option><option value="5">5 minggu</option><option value="6">6 minggu</option></select></div>
         </div>
         <div class="form-group"><label for="polMode">Nilai GH dari semua bay</label><select id="polMode" onchange="polRender()"><option value="avg" selected>Rata-rata per bay</option><option value="sum">Jumlah semua bay</option></select></div>
-        <div class="qc-hint">Kunjungan dihitung sebagai <b>rata² per sesi</b> di tiap bay (bukan total), supaya adil walau jumlah sesi berbeda antar minggu. Pilihan rata²/jumlah hanya memengaruhi nilai GH; korelasinya sama selama jumlah bay yang terisi sama tiap minggu.</div>
         <div class="actions" style="margin:8px 0 10px;"><button type="button" class="btn btn-submit" onclick="polReportOpen()">📄 Laporan (gambar / PDF)</button></div>
         <div id="polOut" style="overflow-x:auto;"></div>
       </details>

@@ -79,7 +79,7 @@ function polAnalyze(gh, lag, mode) {
     fp: polCorr(pr('F', 'panen')), fr: polCorr(pr('F', 'rej')), vr: polCorr(pr('V', 'rej')), wr: polCorr(pr('visW', 'rej')), mr: polCorr(pr('match', 'rej')),
     vf: polCorr(W.filter(w => w.F !== null && w.V !== null).map(w => [w.F, w.V]))
   };
-  const scanFor = (key, out) => [0, 1, 2, 3, 4, 5].map(L => {
+  const scanFor = (key, out) => [0, 1, 2, 3, 4, 5, 6].map(L => {
     const o = [];
     W.forEach((w, i) => { const x = w[key]; let y = null; if (out === 'rej') { const t = polRejAt(W, i, L, useRate); y = t ? polRejVal(t, useRate) : null; } else { const t = polPanenAt(W, i, L); y = t ? t.panen : null; } if (x !== null && x !== undefined && y !== null) o.push([x, y]); });
     return { lag: L, ...polCorr(o) };
@@ -138,11 +138,7 @@ function polHeatHtml(A, kind) {
   return h;
 }
 
-function polRender() {
-  const box = document.getElementById('polOut'); if (!box) return;
-  const gh = document.getElementById('polGh').value, lag = parseInt(document.getElementById('polLag').value, 10), mode = document.getElementById('polMode').value;
-  const A = polAnalyze(gh, lag, mode);
-  if (!A.W.length) { box.innerHTML = '<div style="text-align:center;color:#999;padding:16px 0;font-size:13px;">Belum ada data flowering untuk ' + gh + '. Isi di kotak input di atas atau impor dari Excel.</div>'; return; }
+function polDetailHtml(A, gh, lag) {
   const head = t => `<div style="font-size:12px;font-weight:700;color:#2d5016;margin:14px 0 6px;text-transform:uppercase;">${t}</div>`;
   const rejAvg = A.rows.filter(r => r.rej !== null).map(r => r.rej), mean = rejAvg.length ? polMean(rejAvg) : null;
   const wk = A.rows.slice().reverse().slice(0, 12).map(r => {
@@ -155,7 +151,7 @@ function polRender() {
   const warn = [];
   if (polPairedWeeks(A) < 3) warn.push(`Baru <b>${polPairedWeeks(A)} minggu</b> yang punya pasangan flowering + kunjungan. Korelasi per bay (kolom r) baru muncul setelah <b>minimal 3 minggu</b>, dan baru bisa dipercaya sekitar 6–8 minggu.`);
   if (A.mode === 'sum' && polBayCountVaries(A.W)) warn.push('Jumlah bay yang terisi <b>berbeda antar minggu</b>, jadi mode "jumlah" tidak sebanding. Pakai "rata² per bay" atau lengkapi semua bay.');
-  box.innerHTML =
+  const html =
     (warn.length ? '<div style="background:#fff3e0;border:1px solid #fb8c00;border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:6px;">⚠️ ' + warn.join('<br>⚠️ ') + '</div>' : '') +
     head('Ringkasan GH per minggu · ' + gh) +
     '<table class="weather-table"><thead><tr><th>Minggu</th><th>Flower</th><th>Sesi</th><th>Kunj</th><th>Dibobot</th><th>Cocok</th><th>Panen +' + lag + '</th><th>Reject +' + lag + '</th></tr></thead><tbody>' + wk + '</tbody></table>' +
@@ -176,6 +172,80 @@ function polRender() {
     '<tr><td>Kunj → reject</td>' + A.scanVR.map(x => `<td>${x.n >= 3 ? polFmtR(x.r) : '-'}</td>`).join('') + '</tr>' +
     '<tr><td>Flower → panen</td>' + A.scanFP.map(x => `<td>${x.n >= 3 ? polFmtR(x.r) : '-'}</td>`).join('') + '</tr></tbody></table>' +
     '<div style="background:#fff8e1;border:1px solid #f0b429;border-radius:8px;padding:10px 12px;margin-top:14px;font-size:13px;"><b>Kesimpulan otomatis</b><ul style="margin:6px 0 0 18px;padding:0;">' + polInsights(A).map(t => `<li style="margin-bottom:4px;">${qcEsc(t)}</li>`).join('') + '</ul></div>';
+  return html;
+}
+
+// ---------- tampilan ringkas: verdict + grafik ----------
+function polBest(scan, dir) {
+  const ok = scan.filter(x => x.r !== null && x.n >= 4);
+  return ok.length ? ok.reduce((a, x) => x.r * dir > a.r * dir ? x : a) : null;
+}
+function polResolveLag(gh, mode, sel) {
+  if (sel !== 'auto') return parseInt(sel, 10);
+  const b = polBest(polAnalyze(gh, 4, mode).scanVR, -1);
+  return b ? b.lag : 4;
+}
+function polVerdict(A) {
+  const c = A.c.vr, few = c.n < 6;
+  if (c.r === null) return { ic: '⏳', t: 'Data belum cukup', s: A.W.some(w => w.reject !== null || w.panen !== null) ? 'Baru ' + c.n + ' minggu berpasangan, butuh minimal 4.' : 'Isi total panen & reject polinasi (✏️) di minggu panen.', col: '#616161', bg: '#f5f5f5' };
+  if (c.r <= -0.3) return { ic: few ? '🟡' : '✅', t: few ? 'Condong membantu' : 'Lebah membantu', s: 'Kunjungan naik → reject turun (r ' + polFmtR(c.r) + ', ' + c.n + ' minggu)' + (few ? ' · data masih sedikit' : ''), col: '#2e7d32', bg: '#e8f5e9' };
+  if (c.r >= 0.3) return { ic: '🔴', t: 'Belum sesuai harapan', s: 'Kunjungan naik tapi reject ikut naik (r ' + polFmtR(c.r) + '). Cek hama, suhu, perawatan.', col: '#c62828', bg: '#ffebee' };
+  return { ic: '⚪', t: 'Belum terlihat pengaruh', s: 'r ' + polFmtR(c.r) + ' (' + c.n + ' minggu)', col: '#616161', bg: '#f5f5f5' };
+}
+// grafik batang r per jeda; hijau = searah harapan, oranye = berlawanan, ★ = paling cocok
+function polLagChart(scan, dir, best) {
+  const W = 320, H = 150, z = 66, amp = 46, bw = 26, step = 42, x0 = 12;
+  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:440px;display:block;margin:auto;font-family:sans-serif;"><line x1="4" x2="${W - 4}" y1="${z}" y2="${z}" stroke="#bbb"/>`;
+  scan.forEach((x, i) => {
+    const cx = x0 + i * step, mid = cx + bw / 2, ok = x.r !== null && x.n >= 4;
+    if (ok) {
+      const h = Math.max(2, Math.abs(x.r) * amp), good = x.r * dir > 0, isB = best && best.lag === x.lag, y = x.r >= 0 ? z - h : z;
+      const col = good ? (isB ? '#2e7d32' : '#a5d6a7') : (isB ? '#e65100' : '#ffcc80');
+      s += `<rect x="${cx}" y="${y}" width="${bw}" height="${h}" rx="3" fill="${col}"${isB ? ' stroke="#1b1b1b" stroke-width="1.5"' : ''}/>`;
+      s += `<text x="${mid}" y="${x.r >= 0 ? y - 4 : y + h + 11}" font-size="10" text-anchor="middle" ${isB ? 'font-weight="700"' : ''} fill="#333">${polFmtR(x.r)}</text>`;
+      if (isB) s += `<text x="${mid}" y="${x.r >= 0 ? y - 16 : y + h + 23}" font-size="11" text-anchor="middle" fill="#f9a825">★</text>`;
+    } else s += `<text x="${mid}" y="${z - 5}" font-size="9" text-anchor="middle" fill="#bbb">–</text>`;
+    s += `<text x="${mid}" y="${H - 20}" font-size="11" text-anchor="middle" font-weight="700" fill="#333">${x.lag}</text><text x="${mid}" y="${H - 8}" font-size="8" text-anchor="middle" fill="#999">n=${x.n}</text>`;
+  });
+  return s + '</svg><div style="font-size:11px;color:#888;text-align:center;">jeda (minggu)</div>';
+}
+function polLagLine(best, dir, goodTxt) {
+  if (!best) return 'Belum cukup data (butuh ≥4 minggu berpasangan per jeda).';
+  const good = best.r * dir > 0, weak = Math.abs(best.r) < 0.3;
+  return `<b>Paling cocok: ${best.lag} minggu</b> (r ${polFmtR(best.r)}${best.n < 6 ? ', n=' + best.n + ' masih sedikit' : ''}). ` + (!good || weak ? 'Hubungannya lemah / belum sesuai harapan.' : goodTxt);
+}
+function polWeekChart(A) {
+  const R = A.rows.slice(-12); if (R.length < 2) return '';
+  const W = 320, H = 150, L = 8, T = 10, B = 24, cw = W - 16, ch = H - T - B;
+  const X = i => L + i * cw / (R.length - 1);
+  const ser = [{ k: 'F', c: '#e91e63' }, { k: 'V', c: '#f9a825' }, { k: 'rej', c: '#c62828', d: '4 3' }];
+  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:440px;display:block;margin:auto;font-family:sans-serif;"><line x1="${L}" x2="${W - 8}" y1="${T + ch}" y2="${T + ch}" stroke="#ccc"/>`;
+  ser.forEach(se => {
+    const v = R.map(r => r[se.k]), mx = Math.max(0, ...v.filter(x => x !== null && x !== undefined)); if (!mx) return;
+    let d = '', pen = false, dots = '';
+    v.forEach((x, i) => { if (x === null || x === undefined) { pen = false; return; } const px = X(i), py = T + ch - x / mx * ch; d += (pen ? 'L' : 'M') + px.toFixed(1) + ' ' + py.toFixed(1); pen = true; dots += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2.6" fill="${se.c}"/>`; });
+    s += `<path d="${d}" fill="none" stroke="${se.c}" stroke-width="2"${se.d ? ' stroke-dasharray="' + se.d + '"' : ''}/>` + dots;
+  });
+  [0, Math.floor((R.length - 1) / 2), R.length - 1].filter((v, i, a) => a.indexOf(v) === i).forEach(i => { s += `<text x="${X(i)}" y="${H - 8}" font-size="9" text-anchor="${i === 0 ? 'start' : (i === R.length - 1 ? 'end' : 'middle')}" fill="#888">${qcEsc(polShortWeek(R[i]))}</text>`; });
+  return s + `</svg><div style="font-size:11px;color:#555;text-align:center;margin-top:2px;"><span style="color:#e91e63;">●</span> Bunga &nbsp;<span style="color:#f9a825;">●</span> Kunjungan &nbsp;<span style="color:#c62828;">┅</span> Reject (+${A.lag} mgg)</div>`;
+}
+function polRender() {
+  const box = document.getElementById('polOut'); if (!box) return;
+  const gh = document.getElementById('polGh').value, mode = document.getElementById('polMode').value, sel = document.getElementById('polLag').value;
+  const lag = polResolveLag(gh, mode, sel), A = polAnalyze(gh, lag, mode);
+  if (!A.W.length) { box.innerHTML = '<div style="text-align:center;color:#999;padding:16px 0;font-size:13px;">Belum ada data flowering untuk ' + gh + '. Isi di kotak input di atas atau impor dari Excel.</div>'; return; }
+  const card = (t, inner) => `<div style="border:1px solid #e0e0e0;border-radius:10px;padding:10px;margin-top:10px;background:#fff;"><div style="font-size:12px;font-weight:700;color:#2d5016;margin-bottom:6px;">${t}</div>${inner}</div>`;
+  const line = t => `<div style="font-size:12.5px;margin-top:6px;color:#333;">${t}</div>`;
+  const v = polVerdict(A), bVR = polBest(A.scanVR, -1), bFP = polBest(A.scanFP, 1);
+  const latest = [...A.W].reverse().find(w => w.sess > 0 && w.nPairs >= 5);
+  const weak = latest ? (latest.weak.length ? latest.weak.map(x => `<span style="display:inline-block;background:#ffebee;color:#c62828;border-radius:12px;padding:3px 9px;margin:2px 4px 2px 0;font-size:12px;"><b>Bay ${x.bay}</b> · bunga ${polF1(x.f)} · ${polF1(x.v)}/sesi</span>`).join('') + line('Bunga banyak tapi kunjungan sepi → geser / cek koloni.') : '<span style="color:#2e7d32;font-size:13px;">✅ Semua bay berbunga banyak sudah dikunjungi.</span>') : '<span style="color:#999;font-size:12px;">Butuh data kunjungan + flowering ≥5 bay.</span>';
+  box.innerHTML =
+    `<div style="background:${v.bg};border-left:5px solid ${v.col};border-radius:8px;padding:10px 12px;"><div style="font-size:17px;font-weight:700;color:${v.col};">${v.ic} ${v.t}</div><div style="font-size:12.5px;margin-top:3px;color:#333;">${qcEsc(v.s)}</div><div style="font-size:11px;color:#888;margin-top:3px;">Jeda dipakai: ${lag} minggu${sel === 'auto' ? ' (otomatis)' : ''}</div></div>` +
+    card('Kunjungan lebah → Reject polinasi: jeda mana paling cocok?', polLagChart(A.scanVR, -1, bVR) + line(polLagLine(bVR, -1, 'Kunjungan tinggi diikuti reject lebih rendah.'))) +
+    card('Bunga → Panen: jeda mana paling cocok?', polLagChart(A.scanFP, 1, bFP) + line(polLagLine(bFP, 1, 'Bunga banyak diikuti panen lebih banyak.'))) +
+    card('Per minggu (skala relatif)', polWeekChart(A)) +
+    card('Bay yang perlu dicek' + (latest ? ' · minggu ' + qcEsc(polShortWeek(latest)) : ''), weak) +
+    `<details style="margin-top:12px;"><summary style="cursor:pointer;font-size:13px;color:#2d5016;font-weight:700;">📋 Detail angka (tabel, peta panas, korelasi)</summary>${polDetailHtml(A, gh, lag)}</details>`;
 }
 
 function renderPolinasiTab() {
@@ -200,7 +270,7 @@ function polModel(gh, lag, mode) {
   };
 }
 function polReportOpen() {
-  const gh = document.getElementById('polGh').value, lag = parseInt(document.getElementById('polLag').value, 10), mode = document.getElementById('polMode').value;
+  const gh = document.getElementById('polGh').value, mode = document.getElementById('polMode').value, lag = polResolveLag(gh, mode, document.getElementById('polLag').value);
   const m = polModel(gh, lag, mode);
   if (!m.A.W.length) { showToast('Belum Ada Data', 'Isi flowering untuk ' + gh + ' dulu.', 'error', 3500); return; }
   const last = m.A.W[m.A.W.length - 1];

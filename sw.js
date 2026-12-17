@@ -1,6 +1,6 @@
 // ============================================
 // SERVICE WORKER - BEE FORM PWA
-// VERSION 10 - cache dulu, supaya cepat dibuka saat offline
+// VERSION 11 - cache dulu, supaya cepat dibuka saat offline
 // ============================================
 
 const CACHE_NAME = 'bee-form-v60';

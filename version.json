@@ -1,5 +1,5 @@
 {
-  "version": "2.6.1",
-  "released": "2026-12-15",
-  "notes": "Menu Cek pakai tab GH 1 / GH 2, daftar kotak dan form isian lebih ringkas."
+  "version": "2.7.0",
+  "released": "2026-12-17",
+  "notes": "Tab Analisis polinasi lebih ringkas: verdict, grafik jeda paling cocok (otomatis), grafik mingguan, bay perlu dicek."
 }
